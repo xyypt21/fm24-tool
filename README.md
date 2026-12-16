@@ -35,7 +35,7 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()` 本地服务；`web.rs` 通过 `reader::Session` 复用同一个已附加的 `fm.exe` 会话（读取失败时自动丢弃，下次请求重新附加），偏移配置由 `offsets.rs` 从编译期内嵌的 `assets/offsets.toml` 解析并缓存，`reader/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `reader/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员；球员以 `model.rs` 中的 `Player` 结构经 `/api/state` 返回；`assets/index.html` 每次轮询先调用 `POST /api/advance` 检查月份并提升 CA，再请求 `/api/state` 渲染。`upstream.rs` 用 `#[path]` 原样引入只读的 `upstream/fm-editor/` 子模块（克隆后需执行 `git submodule update --init`）。
+核心流程：`main.rs` 启动 `web::serve()` 本地服务；`web.rs` 通过 `reader::Session` 复用同一个已附加的 `fm.exe` 会话（仅在 `fm.exe` 退出时丢弃会话，下次请求重新附加；主菜单或读档读取失败时保留会话），偏移配置由 `offsets.rs` 从编译期内嵌的 `assets/offsets.toml` 解析并缓存，`reader/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `reader/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员；球员以 `model.rs` 中的 `Player` 结构经 `/api/state` 返回；`assets/index.html` 每次轮询先调用 `POST /api/advance` 检查月份并提升 CA，再请求 `/api/state` 渲染。`upstream.rs` 用 `#[path]` 原样引入只读的 `upstream/fm-editor/` 子模块（克隆后需执行 `git submodule update --init`）。
 
 ## 建议阅读顺序
 
