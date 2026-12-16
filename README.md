@@ -1,0 +1,76 @@
+# fm24-tool
+
+只读获取运行中的 FM24 人类主教练所控制俱乐部的全名，以及球队球员（含二队/B 队）的姓名、年龄（保留一位小数）、CA、PA。
+仅支持 Windows，通过本地网页（`http://127.0.0.1:8080`）展示，启动后自动打开浏览器。
+
+## 目录结构与文件作用
+
+```text
+fm24-tool/
+├── Cargo.toml              # 项目元数据、依赖与 dev 构建配置
+├── Cargo.lock              # 依赖版本锁定
+├── LICENSE                 # GPL-3.0-or-later 许可证
+├── README.md               # 本帮助文档
+├── AGENTS.md               # 项目约束与维护说明（给协作者/代理看）
+├── assets/
+│   ├── offsets.toml        # FM24 内存偏移配置（主教练指针链、球队/球员数组、俱乐部名称、球员对象类别及偏移等）
+│   └── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口
+├── src/
+│   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
+│   ├── model.rs            # 数据结构：Player（含内部人员信息块偏移，不输出）
+│   ├── offsets.rs          # 定义 Offsets 结构，并用 Offsets::load() 解析内嵌的 assets/offsets.toml（进程内只解析一次）
+│   ├── reader.rs           # 读取编排：复用会话附加 fm.exe；提供共用的指针数组读取（主教练/球队/球员）
+│   ├── reader/
+│   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
+│   │   ├── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），去重合并球员
+│   │   └── squad/
+│   │       └── tests.rs    # 年龄计算的单元测试
+│   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，/api/club 返回 JSON 数据
+│   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
+└── upstream/
+    └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
+```
+
+核心流程：`main.rs` 启动 `web::serve()` 本地服务；`web.rs` 通过 `reader::Session` 复用同一个已附加的 `fm.exe` 会话（读取失败时自动丢弃，下次请求重新附加），偏移配置由 `offsets.rs` 从编译期内嵌的 `assets/offsets.toml` 解析并缓存，`reader/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `reader/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员；球员以 `model.rs` 中的 `Player` 结构经 `/api/club` 返回，`assets/index.html` 轮询渲染。`upstream.rs` 用 `#[path]` 原样引入只读的 `upstream/fm-editor/` 子模块（克隆后需执行 `git submodule update --init`）。
+
+## 建议阅读顺序
+
+1. **`README.md`**（本文档）：先了解工具做什么、整体结构。
+2. **`assets/offsets.toml`**：了解需要用到哪些内存偏移，以及每项的含义。
+3. **`src/offsets.rs`**：看 `Offsets` 字段定义及 `Offsets::load()` 如何解析并缓存配置。
+4. **`src/model.rs`**：看 `Player` 的输出结构。
+5. **`src/reader.rs`**：读取编排，理解 `Session` 如何附加一次并复用于后续请求。
+6. **`src/reader/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
+7. **`src/reader/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA、去重合并，并按游戏内日期计算年龄（无法读取游戏日期时报错）；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
+8. **`src/web.rs`**：了解数据如何通过本地 HTTP 服务和 JSON 接口暴露。
+9. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
+10. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
+11. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
+12. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
+
+## 日志
+
+默认输出 `info` 级别日志：网页 GUI 启动地址，以及读取失败、版本不符、服务启动失败等错误原因。上游 `fm-editor` 的进程检测信息会直接打印到 stderr，不受日志级别控制。
+
+## 构建与运行
+
+```powershell
+cargo run
+```
+
+启动后会自动打开 `http://127.0.0.1:8080`；也可直接访问：
+
+- `GET /`：网页界面
+- `GET /api/club`：俱乐部与球员 JSON 数据
+
+> 仅支持 Windows / FM24；本地请不要执行 `cargo build --release`。
+
+## API 文档
+
+本项目的类型与函数多为 crate 私有，生成完整文档需要加 `--document-private-items`：
+
+```powershell
+cargo doc --no-deps --document-private-items --open
+```
+
+生成的 HTML 位于 `target/doc/fm24_tool/index.html`。`src/upstream.rs` 通过 `#[path]` 引入的上游代码标记为 `#[doc(hidden)]`，只参与编译，不会出现在生成的文档中。

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FM24 当前俱乐部</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    font-family: system-ui, "Microsoft YaHei", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+  }
+  main { width: min(100%, 820px); padding: 2rem 1.25rem 3rem; }
+  header { text-align: center; }
+  #club { font-size: clamp(1.8rem, 6vw, 3rem); font-weight: 700; word-break: break-all; }
+  #error { color: #f87171; font-size: 1rem; min-height: 1.5rem; margin-top: 1rem; text-align: center; }
+  #summary { color: #64748b; font-size: .85rem; margin: 1.75rem 0 .75rem; text-align: center; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { padding: .55rem .75rem; text-align: left; border-bottom: 1px solid #1e293b; }
+  th { color: #94a3b8; font-weight: 500; font-size: .85rem; }
+  th.num, td.num { text-align: right; width: 5rem; font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: #1e293b; }
+  td.ca { color: #4ade80; font-weight: 600; }
+  td.pa { color: #60a5fa; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div id="club">加载中…</div>
+    <div id="error"></div>
+  </header>
+  <div id="summary"></div>
+  <table>
+    <thead>
+      <tr><th>姓名</th><th class="num">年龄</th><th class="num">CA</th><th class="num">PA</th></tr>
+    </thead>
+    <tbody id="players"></tbody>
+  </table>
+</main>
+<script>
+  const clubEl = document.getElementById('club');
+  const errorEl = document.getElementById('error');
+  const summaryEl = document.getElementById('summary');
+  const playersEl = document.getElementById('players');
+  let playerCount = null;
+
+  function cell(text, className) {
+    const td = document.createElement('td');
+    if (className) td.className = className;
+    td.textContent = text;
+    return td;
+  }
+
+  function renderPlayers(players) {
+    playersEl.replaceChildren();
+    playerCount = players.length;
+    for (const player of players) {
+      const row = document.createElement('tr');
+      row.append(
+        cell(player.name, ''),
+        cell(player.age.toFixed(1), 'num'),
+        cell(player.ca, 'num ca'),
+        cell(player.pa, 'num pa'),
+      );
+      playersEl.append(row);
+    }
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch('/api/club', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok) {
+        clubEl.textContent = data.club;
+        errorEl.textContent = '';
+        renderPlayers(data.players || []);
+      } else {
+        errorEl.textContent = data.error || '读取失败';
+      }
+    } catch (e) {
+      errorEl.textContent = '无法连接本地服务：' + e.message;
+    }
+    const count = playerCount === null ? '' : `共 ${playerCount} 名球员 · `;
+    summaryEl.textContent = count + '上次更新 ' + new Date().toLocaleTimeString();
+  }
+
+  refresh();
+  setInterval(refresh, 10000);
+</script>
+</body>
+</html>

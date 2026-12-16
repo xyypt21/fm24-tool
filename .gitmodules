@@ -1,0 +1,3 @@
+[submodule "upstream/fm-editor"]
+	path = upstream/fm-editor
+	url = https://github.com/barak14/fm-editor

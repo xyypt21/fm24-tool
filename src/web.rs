@@ -1,0 +1,93 @@
+//! 本地网页 GUI：提供主页和 `/api/club` 接口。
+//!
+//! 页面每 10 秒轮询一次接口，显示当前 FM24 人类主教练所控制的俱乐部及球员。
+
+use anyhow::{Result, anyhow};
+use log::{info, warn};
+use tiny_http::{Header, Response, Server, StatusCode};
+
+use crate::Session;
+use crate::model::Player;
+
+/// 主页模板。
+const INDEX_HTML: &str = include_str!("../assets/index.html");
+
+/// 网页 GUI 固定监听端口。
+const PORT: u16 = 8080;
+
+/// 启动本地 HTTP 服务，监听 `127.0.0.1:8080`，并自动打开默认浏览器。
+pub fn serve() -> Result<()> {
+    let server =
+        Server::http(("127.0.0.1", PORT)).map_err(|e| anyhow!("无法监听 127.0.0.1:{PORT}: {e}"))?;
+    let url = format!("http://127.0.0.1:{PORT}");
+    info!("网页 GUI 已启动：{url}");
+    open_browser(&url);
+    let mut session = None;
+    for request in server.incoming_requests() {
+        handle_request(request, &mut session);
+    }
+    Ok(())
+}
+
+/// 复用会话读取俱乐部；读取失败时丢弃会话，下次请求重新附加。
+fn read_club(session: &mut Option<Session>) -> Result<(String, Vec<Player>)> {
+    if session.is_none() {
+        *session = Some(Session::attach()?);
+    }
+    let result = session.as_ref().expect("会话已在上面初始化").read_club();
+    if result.is_err() {
+        // 游戏可能已退出或重启，下次请求重新附加。
+        *session = None;
+    }
+    result
+}
+
+/// 用系统默认浏览器打开网址。
+fn open_browser(url: &str) {
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", "start", "", url])
+        .spawn();
+}
+
+fn handle_request(request: tiny_http::Request, session: &mut Option<Session>) {
+    let path = request.url().split('?').next().unwrap_or("/");
+
+    let (status, content_type, body) = match path {
+        "/" | "/index.html" => (
+            StatusCode(200),
+            "text/html; charset=utf-8",
+            INDEX_HTML.to_string(),
+        ),
+        "/api/club" => {
+            let body = match read_club(session) {
+                Ok((club, players)) => serde_json::json!({
+                    "ok": true,
+                    "club": club,
+                    "players": players,
+                })
+                .to_string(),
+                Err(error) => {
+                    warn!("读取俱乐部失败：{error:#}");
+                    serde_json::json!({ "ok": false, "error": error.to_string() }).to_string()
+                }
+            };
+            (StatusCode(200), "application/json; charset=utf-8", body)
+        }
+        _ => (
+            StatusCode(404),
+            "text/plain; charset=utf-8",
+            "Not Found".to_string(),
+        ),
+    };
+
+    let content_type =
+        Header::from_bytes("Content-Type", content_type).expect("固定的 Content-Type 头一定合法");
+    let cache_control =
+        Header::from_bytes("Cache-Control", "no-store").expect("固定的 Cache-Control 头一定合法");
+
+    let response = Response::from_string(body)
+        .with_status_code(status)
+        .with_header(content_type)
+        .with_header(cache_control);
+    let _ = request.respond(response);
+}
