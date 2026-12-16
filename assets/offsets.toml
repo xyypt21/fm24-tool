@@ -32,3 +32,7 @@ player_coach_vtable = 0x5C7E798
 virtual_player_vtable = 0x5C7D028
 # 球员兼职员人员信息块相对普通球员的后移量；球员部分（属性、CA/PA 等）不后移。
 player_coach_shift = 0xF0
+# 存档标识：fm.exe 内指向存档相关对象的静态指针偏移。
+savegame_id_rva = 0x63659C0
+# 存档对象内读档次数的偏移，每次读档加 1（JSON 中名为 session_nonce_off）。
+savegame_loads_off = 0xA0

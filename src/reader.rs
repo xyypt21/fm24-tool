@@ -2,10 +2,11 @@
 
 mod manager;
 mod month;
+mod save;
 mod squad;
 
 use anyhow::{Result, anyhow};
-use log::warn;
+use log::{info, warn};
 
 use crate::game_version::GameVersion;
 use crate::model::Player;
@@ -46,6 +47,8 @@ pub(crate) struct Session {
     fm: FmProcess,
     /// 上次观察到的游戏 `(年, 月)`，用于检测月份推进。
     last_month: Option<(u16, u8)>,
+    /// 上次观察到的存档标识，用于检测是否读档。
+    last_save: Option<save::SaveMark>,
 }
 
 impl Session {
@@ -62,7 +65,13 @@ impl Session {
         Ok(Self {
             fm,
             last_month: None,
+            last_save: None,
         })
+    }
+
+    /// 检查已附加的 `fm.exe` 是否仍在运行。
+    pub(crate) fn is_alive(&self) -> bool {
+        self.fm.read_u8(self.fm.gp_base).is_ok()
     }
 
     /// 只读获取当前状态：俱乐部全名、全部球员及游戏日期。
@@ -85,8 +94,21 @@ impl Session {
     }
 
     /// 检查游戏月份，推进 1 个月时提升所控俱乐部球员的 CA（不超过 PA）。
+    ///
+    /// 若检测到读档（读档次数变化），先重置月份基准，
+    /// 本次不提升 CA，等新档进入下一个月才提升。
     pub(crate) fn advance_month(&mut self) -> Result<()> {
         let offsets = Offsets::load()?;
+        if let Some(current) = save::read_save_mark(&self.fm, offsets) {
+            if let Some(previous) = self.last_save.filter(|previous| *previous != current) {
+                info!(
+                    "检测到读档：读档次数 {} -> {}，重置月份基准",
+                    previous.loads, current.loads
+                );
+                self.last_month = None;
+            }
+            self.last_save = Some(current);
+        }
         let (_, mut players) = manager::read_controlled_club(&self.fm, offsets)?;
         month::raise_ca_on_new_month(&self.fm, &mut players, &mut self.last_month)
     }

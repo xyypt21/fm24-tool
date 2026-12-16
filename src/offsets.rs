@@ -26,6 +26,8 @@ pub(crate) struct Offsets {
     pub player_coach_vtable: u64,
     pub virtual_player_vtable: u64,
     pub player_coach_shift: u64,
+    pub savegame_id_rva: u64,
+    pub savegame_loads_off: u64,
 }
 
 impl Offsets {

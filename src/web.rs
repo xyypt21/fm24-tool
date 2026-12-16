@@ -29,20 +29,26 @@ pub fn serve() -> Result<()> {
     Ok(())
 }
 
-/// 复用会话读取当前状态；读取失败时丢弃会话，下次请求重新附加。
+/// 出错时只丢弃已退出的会话；游戏仍在运行（如主菜单）时保留会话。
+fn discard_if_exited(session: &mut Option<Session>) {
+    if session.as_ref().is_some_and(|session| !session.is_alive()) {
+        *session = None;
+    }
+}
+
+/// 复用会话读取当前状态；只有游戏退出时才丢弃会话，下次请求重新附加。
 fn read_state(session: &mut Option<Session>) -> Result<(String, Vec<Player>, String)> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
     let result = session.as_ref().expect("会话已在上面初始化").read_state();
     if result.is_err() {
-        // 游戏可能已退出或重启，下次请求重新附加。
-        *session = None;
+        discard_if_exited(session);
     }
     result
 }
 
-/// 复用会话检查月份并提升 CA；失败时丢弃会话，下次请求重新附加。
+/// 复用会话检查月份并提升 CA；只有游戏退出时才丢弃会话，下次请求重新附加。
 fn advance_month(session: &mut Option<Session>) -> Result<()> {
     if session.is_none() {
         *session = Some(Session::attach()?);
@@ -52,8 +58,7 @@ fn advance_month(session: &mut Option<Session>) -> Result<()> {
         .expect("会话已在上面初始化")
         .advance_month();
     if result.is_err() {
-        // 游戏可能已退出或重启，下次请求重新附加。
-        *session = None;
+        discard_if_exited(session);
     }
     result
 }
