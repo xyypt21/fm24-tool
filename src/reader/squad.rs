@@ -55,7 +55,12 @@ fn person_shift(fm: &FmProcess, addr: u64, offsets: &Offsets) -> Result<Option<u
 }
 
 /// 读取指定球队球员指针数组中的球员信息。
-fn read_team_players(fm: &FmProcess, team: u64, offsets: &Offsets) -> Result<Vec<Player>> {
+fn read_team_players(
+    fm: &FmProcess,
+    team: u64,
+    offsets: &Offsets,
+    today: GameDate,
+) -> Result<Vec<Player>> {
     let addresses = read_pointer_vector(
         fm,
         team,
@@ -74,10 +79,6 @@ fn read_team_players(fm: &FmProcess, team: u64, offsets: &Offsets) -> Result<Vec
     let dob_offset = schema
         .offset_of("p_dob")
         .ok_or_else(|| anyhow!("p_dob 未映射"))?;
-    let today = fm
-        .game_date()
-        .ok_or_else(|| anyhow!("无法读取游戏内日期"))?;
-
     let mut players = Vec::with_capacity(addresses.len());
     for addr in addresses {
         let Some(shift) = person_shift(fm, addr, offsets)? else {
@@ -111,6 +112,7 @@ pub(crate) fn read_club_players(
     fm: &FmProcess,
     club: u64,
     offsets: &Offsets,
+    today: GameDate,
 ) -> Result<Vec<Player>> {
     let mut teams = read_pointer_vector(
         fm,
@@ -130,7 +132,7 @@ pub(crate) fn read_club_players(
     let mut seen = HashSet::new();
     let mut players = Vec::new();
     for team in teams {
-        for player in read_team_players(fm, team, offsets)? {
+        for player in read_team_players(fm, team, offsets, today)? {
             // 一线队与二队可能有重叠球员，按地址去重。
             if seen.insert(player.addr) {
                 players.push(player);

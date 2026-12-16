@@ -3,6 +3,7 @@
 use anyhow::{Result, anyhow};
 
 use super::{read_pointer_vector, squad};
+use crate::game_date::GameDate;
 use crate::model::Player;
 use crate::offsets::Offsets;
 use crate::process::FmProcess;
@@ -35,6 +36,7 @@ fn read_manager_address(fm: &FmProcess, offsets: &Offsets) -> Result<u64> {
 pub(crate) fn read_controlled_club(
     fm: &FmProcess,
     offsets: &Offsets,
+    today: GameDate,
 ) -> Result<(String, Vec<Player>)> {
     let manager = read_manager_address(fm, offsets)?;
     let employment = fm
@@ -51,6 +53,6 @@ pub(crate) fn read_controlled_club(
         .read_u64(club + offsets.club_name)
         .map_err(anyhow::Error::msg)?;
     let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
-    let players = squad::read_club_players(fm, club, offsets)?;
+    let players = squad::read_club_players(fm, club, offsets, today)?;
     Ok((name, players))
 }

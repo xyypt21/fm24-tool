@@ -78,12 +78,12 @@ impl Session {
     /// 只读获取当前状态：俱乐部全名、全部球员及游戏日期。
     pub(crate) fn read_state(&self) -> Result<(String, Vec<Player>, Date)> {
         let offsets = Offsets::load()?;
-        let (name, players) = manager::read_controlled_club(&self.fm, offsets)?;
         let today = self
             .fm
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = month::calendar_date(today)?;
+        let (name, players) = manager::read_controlled_club(&self.fm, offsets, today)?;
         Ok((name, players, game_date))
     }
 
