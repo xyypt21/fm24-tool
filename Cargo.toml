@@ -1,0 +1,24 @@
+[package]
+name = "fm24-tool"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Show the controlled club name of the human manager in FM24"
+
+[dependencies]
+pelite = { version = "0.10", default-features = false, features = ["mmap"] }
+serde_json = "1"
+dirs = "5"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Threading",
+    "Win32_Foundation",
+] }
+
+# Debug 构建加速：不生成调试信息。
+[profile.dev]
+debug = 0
+incremental = true
