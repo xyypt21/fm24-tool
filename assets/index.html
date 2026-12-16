@@ -76,8 +76,7 @@
 
   async function refresh() {
     try {
-      await fetch('/api/advance', { method: 'POST', cache: 'no-store' });
-      const res = await fetch('/api/state', { cache: 'no-store' });
+      const res = await fetch('/api/advance', { method: 'POST', cache: 'no-store' });
       const data = await res.json();
       if (data.ok) {
         clubEl.textContent = data.club;

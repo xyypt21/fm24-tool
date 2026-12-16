@@ -47,12 +47,9 @@ fn month_advanced(previous: Date, current: Date) -> Result<bool> {
 pub(super) fn raise_ca_on_new_month(
     fm: &FmProcess,
     players: &mut [Player],
+    date: Date,
     last_game_date: &mut Option<Date>,
 ) -> Result<()> {
-    let Some(today) = fm.game_date() else {
-        return Ok(());
-    };
-    let date = calendar_date(today)?;
     let advance = match *last_game_date {
         Some(previous) => month_advanced(previous, date)?,
         None => false,

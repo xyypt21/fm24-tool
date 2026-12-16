@@ -1,6 +1,6 @@
-//! 本地网页 GUI：提供主页、只读的 `/api/state` 接口和 `POST /api/advance` 接口。
+//! 本地网页 GUI：提供主页和 `POST /api/advance` 接口。
 //!
-//! 页面每 10 秒轮询一次接口，显示当前 FM24 人类主教练所控制的俱乐部及球员。
+//! 页面每 10 秒轮询一次接口，检查月份推进并显示 FM24 人类主教练所控制的俱乐部及球员。
 
 use anyhow::{Result, anyhow};
 use log::{info, warn};
@@ -37,20 +37,8 @@ fn discard_if_exited(session: &mut Option<Session>) {
     }
 }
 
-/// 复用会话读取当前状态；只有游戏退出时才丢弃会话，下次请求重新附加。
-fn read_state(session: &mut Option<Session>) -> Result<(String, Vec<Player>, Date)> {
-    if session.is_none() {
-        *session = Some(Session::attach()?);
-    }
-    let result = session.as_ref().expect("会话已在上面初始化").read_state();
-    if result.is_err() {
-        discard_if_exited(session);
-    }
-    result
-}
-
-/// 复用会话检查月份并提升 CA；只有游戏退出时才丢弃会话，下次请求重新附加。
-fn advance_month(session: &mut Option<Session>) -> Result<()> {
+/// 复用会话检查月份、提升 CA 并返回最新状态；只有游戏退出时才丢弃会话，下次请求重新附加。
+fn advance_month(session: &mut Option<Session>) -> Result<(String, Vec<Player>, Date)> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
@@ -80,8 +68,8 @@ fn handle_request(request: tiny_http::Request, session: &mut Option<Session>) {
             "text/html; charset=utf-8",
             INDEX_HTML.to_string(),
         ),
-        "/api/state" => {
-            let body = match read_state(session) {
+        "/api/advance" if request.method() == &tiny_http::Method::Post => {
+            let body = match advance_month(session) {
                 Ok((club, players, game_date)) => {
                     let game_date = format!(
                         "{:04}-{:02}-{:02}",
@@ -97,16 +85,6 @@ fn handle_request(request: tiny_http::Request, session: &mut Option<Session>) {
                     })
                     .to_string()
                 }
-                Err(error) => {
-                    warn!("读取俱乐部失败：{error:#}");
-                    serde_json::json!({ "ok": false, "error": error.to_string() }).to_string()
-                }
-            };
-            (StatusCode(200), "application/json; charset=utf-8", body)
-        }
-        "/api/advance" if request.method() == &tiny_http::Method::Post => {
-            let body = match advance_month(session) {
-                Ok(()) => serde_json::json!({ "ok": true }).to_string(),
                 Err(error) => {
                     warn!("月份推进失败：{error:#}");
                     serde_json::json!({ "ok": false, "error": error.to_string() }).to_string()

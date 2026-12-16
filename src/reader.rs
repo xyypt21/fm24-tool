@@ -87,11 +87,12 @@ impl Session {
         Ok((name, players, game_date))
     }
 
-    /// 检查游戏月份，推进 1 个月时提升所控俱乐部球员的 CA（不超过 PA）。
+    /// 检查游戏月份，推进 1 个月时提升所控俱乐部球员的 CA（不超过 PA），
+    /// 并返回最新的俱乐部名称、球员及游戏日期。
     ///
     /// 若检测到读档（读档次数变化），先重置月份基准，
     /// 本次不提升 CA，等新档进入下一个月才提升。
-    pub(crate) fn advance_month(&mut self) -> Result<()> {
+    pub(crate) fn advance_month(&mut self) -> Result<(String, Vec<Player>, Date)> {
         let offsets = Offsets::load()?;
         if let Some(current) = save::read_save_mark(&self.fm, offsets) {
             if let Some(previous) = self.last_save.filter(|previous| *previous != current) {
@@ -103,7 +104,13 @@ impl Session {
             }
             self.last_save = Some(current);
         }
-        let (_, mut players) = manager::read_controlled_club(&self.fm, offsets)?;
-        month::raise_ca_on_new_month(&self.fm, &mut players, &mut self.last_game_date)
+        let (name, mut players, game_date) = self.read_state()?;
+        month::raise_ca_on_new_month(
+            &self.fm,
+            &mut players,
+            game_date,
+            &mut self.last_game_date,
+        )?;
+        Ok((name, players, game_date))
     }
 }
