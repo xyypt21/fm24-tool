@@ -4,6 +4,7 @@
 
 use anyhow::{Result, anyhow};
 use log::{info, warn};
+use time::Date;
 use tiny_http::{Header, Response, Server, StatusCode};
 
 use crate::Session;
@@ -37,7 +38,7 @@ fn discard_if_exited(session: &mut Option<Session>) {
 }
 
 /// 复用会话读取当前状态；只有游戏退出时才丢弃会话，下次请求重新附加。
-fn read_state(session: &mut Option<Session>) -> Result<(String, Vec<Player>, String)> {
+fn read_state(session: &mut Option<Session>) -> Result<(String, Vec<Player>, Date)> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
@@ -81,13 +82,21 @@ fn handle_request(request: tiny_http::Request, session: &mut Option<Session>) {
         ),
         "/api/state" => {
             let body = match read_state(session) {
-                Ok((club, players, game_date)) => serde_json::json!({
-                    "ok": true,
-                    "club": club,
-                    "game_date": game_date,
-                    "players": players,
-                })
-                .to_string(),
+                Ok((club, players, game_date)) => {
+                    let game_date = format!(
+                        "{:04}-{:02}-{:02}",
+                        game_date.year(),
+                        game_date.month() as u8,
+                        game_date.day()
+                    );
+                    serde_json::json!({
+                        "ok": true,
+                        "club": club,
+                        "game_date": game_date,
+                        "players": players,
+                    })
+                    .to_string()
+                }
                 Err(error) => {
                     warn!("读取俱乐部失败：{error:#}");
                     serde_json::json!({ "ok": false, "error": error.to_string() }).to_string()
