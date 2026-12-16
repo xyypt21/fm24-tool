@@ -52,4 +52,13 @@ impl Player {
     pub(crate) fn ca(&self) -> u16 {
         self.ca
     }
+
+    /// 将 CA 提升 1，但不超过 PA；返回提升后的 CA，已满则不提升并返回 `None`。
+    pub(crate) fn raise_ca(&mut self) -> Option<u16> {
+        if self.ca >= self.pa {
+            return None;
+        }
+        self.ca += 1;
+        Some(self.ca)
+    }
 }

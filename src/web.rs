@@ -1,4 +1,4 @@
-//! 本地网页 GUI：提供主页和 `/api/club` 接口。
+//! 本地网页 GUI：提供主页、只读的 `/api/state` 接口和 `POST /api/advance` 接口。
 //!
 //! 页面每 10 秒轮询一次接口，显示当前 FM24 人类主教练所控制的俱乐部及球员。
 
@@ -29,12 +29,28 @@ pub fn serve() -> Result<()> {
     Ok(())
 }
 
-/// 复用会话读取俱乐部；读取失败时丢弃会话，下次请求重新附加。
-fn read_club(session: &mut Option<Session>) -> Result<(String, Vec<Player>)> {
+/// 复用会话读取当前状态；读取失败时丢弃会话，下次请求重新附加。
+fn read_state(session: &mut Option<Session>) -> Result<(String, Vec<Player>, String)> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
-    let result = session.as_ref().expect("会话已在上面初始化").read_club();
+    let result = session.as_ref().expect("会话已在上面初始化").read_state();
+    if result.is_err() {
+        // 游戏可能已退出或重启，下次请求重新附加。
+        *session = None;
+    }
+    result
+}
+
+/// 复用会话检查月份并提升 CA；失败时丢弃会话，下次请求重新附加。
+fn advance_month(session: &mut Option<Session>) -> Result<()> {
+    if session.is_none() {
+        *session = Some(Session::attach()?);
+    }
+    let result = session
+        .as_mut()
+        .expect("会话已在上面初始化")
+        .advance_month();
     if result.is_err() {
         // 游戏可能已退出或重启，下次请求重新附加。
         *session = None;
@@ -58,11 +74,12 @@ fn handle_request(request: tiny_http::Request, session: &mut Option<Session>) {
             "text/html; charset=utf-8",
             INDEX_HTML.to_string(),
         ),
-        "/api/club" => {
-            let body = match read_club(session) {
-                Ok((club, players)) => serde_json::json!({
+        "/api/state" => {
+            let body = match read_state(session) {
+                Ok((club, players, game_date)) => serde_json::json!({
                     "ok": true,
                     "club": club,
+                    "game_date": game_date,
                     "players": players,
                 })
                 .to_string(),
@@ -73,6 +90,21 @@ fn handle_request(request: tiny_http::Request, session: &mut Option<Session>) {
             };
             (StatusCode(200), "application/json; charset=utf-8", body)
         }
+        "/api/advance" if request.method() == &tiny_http::Method::Post => {
+            let body = match advance_month(session) {
+                Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+                Err(error) => {
+                    warn!("月份推进失败：{error:#}");
+                    serde_json::json!({ "ok": false, "error": error.to_string() }).to_string()
+                }
+            };
+            (StatusCode(200), "application/json; charset=utf-8", body)
+        }
+        "/api/advance" => (
+            StatusCode(405),
+            "text/plain; charset=utf-8",
+            "Method Not Allowed".to_string(),
+        ),
         _ => (
             StatusCode(404),
             "text/plain; charset=utf-8",

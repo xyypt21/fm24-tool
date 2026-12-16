@@ -1,6 +1,6 @@
 # fm24-tool
 
-只读获取运行中的 FM24 人类主教练所控制俱乐部的全名，以及球队球员（含二队/B 队）的姓名、年龄（保留一位小数）、CA、PA。
+获取运行中的 FM24 人类主教练所控制俱乐部的全名，以及球队球员（含二队/B 队）的姓名、年龄（保留一位小数）、CA、PA。当游戏内月份推进 1 个月时，将所控俱乐部全部球员的 CA 提升 1（不超过 PA），并写回游戏内存；读档引起的月份变化不在考虑之内。
 仅支持 Windows，通过本地网页（`http://127.0.0.1:8080`）展示，启动后自动打开浏览器。
 
 ## 目录结构与文件作用
@@ -22,16 +22,19 @@ fm24-tool/
 │   ├── reader.rs           # 读取编排：复用会话附加 fm.exe；提供共用的指针数组读取（主教练/球队/球员）
 │   ├── reader/
 │   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
+│   │   ├── month.rs        # 游戏月份推进检测与球员 CA 提升
+│   │   ├── month/
+│   │   │   └── tests.rs    # 月份推进检测的单元测试
 │   │   ├── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），去重合并球员
 │   │   └── squad/
 │   │       └── tests.rs    # 年龄计算的单元测试
-│   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，/api/club 返回 JSON 数据
+│   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，/api/state 只读返回状态，POST /api/advance 检查月份并提升 CA
 │   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
 └── upstream/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()` 本地服务；`web.rs` 通过 `reader::Session` 复用同一个已附加的 `fm.exe` 会话（读取失败时自动丢弃，下次请求重新附加），偏移配置由 `offsets.rs` 从编译期内嵌的 `assets/offsets.toml` 解析并缓存，`reader/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `reader/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员；球员以 `model.rs` 中的 `Player` 结构经 `/api/club` 返回，`assets/index.html` 轮询渲染。`upstream.rs` 用 `#[path]` 原样引入只读的 `upstream/fm-editor/` 子模块（克隆后需执行 `git submodule update --init`）。
+核心流程：`main.rs` 启动 `web::serve()` 本地服务；`web.rs` 通过 `reader::Session` 复用同一个已附加的 `fm.exe` 会话（读取失败时自动丢弃，下次请求重新附加），偏移配置由 `offsets.rs` 从编译期内嵌的 `assets/offsets.toml` 解析并缓存，`reader/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `reader/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员；球员以 `model.rs` 中的 `Player` 结构经 `/api/state` 返回；`assets/index.html` 每次轮询先调用 `POST /api/advance` 检查月份并提升 CA，再请求 `/api/state` 渲染。`upstream.rs` 用 `#[path]` 原样引入只读的 `upstream/fm-editor/` 子模块（克隆后需执行 `git submodule update --init`）。
 
 ## 建议阅读顺序
 
@@ -43,7 +46,7 @@ fm24-tool/
 6. **`src/reader/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
 7. **`src/reader/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA、去重合并，并按游戏内日期计算年龄（无法读取游戏日期时报错）；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
 8. **`src/web.rs`**：了解数据如何通过本地 HTTP 服务和 JSON 接口暴露。
-9. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
+9. **`assets/index.html`**：前端页面如何调用 `/api/advance`、轮询 `/api/state` 并渲染合并后的球员表格。
 10. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
 11. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
 12. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
@@ -61,7 +64,8 @@ cargo run
 启动后会自动打开 `http://127.0.0.1:8080`；也可直接访问：
 
 - `GET /`：网页界面
-- `GET /api/club`：俱乐部与球员 JSON 数据
+- `GET /api/state`：俱乐部、游戏日期与球员 JSON 数据（只读）
+- `POST /api/advance`：检查游戏月份，推进 1 个月时提升球员 CA
 
 > 仅支持 Windows / FM24；本地请不要执行 `cargo build --release`。
 

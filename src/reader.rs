@@ -1,6 +1,7 @@
 //! FM24 读取流程：附加进程 -> 主教练所控制的俱乐部。
 
 mod manager;
+mod month;
 mod squad;
 
 use anyhow::{Result, anyhow};
@@ -43,6 +44,8 @@ fn read_pointer_vector(
 /// 与运行中 `fm.exe` 的复用会话：只附加一次，后续请求复用已打开的句柄。
 pub(crate) struct Session {
     fm: FmProcess,
+    /// 上次观察到的游戏 `(年, 月)`，用于检测月份推进。
+    last_month: Option<(u16, u8)>,
 }
 
 impl Session {
@@ -56,11 +59,35 @@ impl Session {
                 fm.build.version().display_name()
             ));
         }
-        Ok(Self { fm })
+        Ok(Self {
+            fm,
+            last_month: None,
+        })
     }
 
-    /// 读取当前俱乐部全名及全部球员。
-    pub(crate) fn read_club(&self) -> Result<(String, Vec<Player>)> {
-        manager::read_controlled_club(&self.fm, Offsets::load()?)
+    /// 只读获取当前状态：俱乐部全名、全部球员及游戏日期。
+    pub(crate) fn read_state(&self) -> Result<(String, Vec<Player>, String)> {
+        let offsets = Offsets::load()?;
+        let (name, players) = manager::read_controlled_club(&self.fm, offsets)?;
+        let game_date = match self.fm.game_date() {
+            Some(date) => {
+                let date = month::calendar_date(date)?;
+                format!(
+                    "{:04}-{:02}-{:02}",
+                    date.year(),
+                    date.month() as u8,
+                    date.day()
+                )
+            }
+            None => String::new(),
+        };
+        Ok((name, players, game_date))
+    }
+
+    /// 检查游戏月份，推进 1 个月时提升所控俱乐部球员的 CA（不超过 PA）。
+    pub(crate) fn advance_month(&mut self) -> Result<()> {
+        let offsets = Offsets::load()?;
+        let (_, mut players) = manager::read_controlled_club(&self.fm, offsets)?;
+        month::raise_ca_on_new_month(&self.fm, &mut players, &mut self.last_month)
     }
 }
