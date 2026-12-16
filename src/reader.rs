@@ -7,6 +7,7 @@ mod squad;
 
 use anyhow::{Result, anyhow};
 use log::{info, warn};
+use time::Date;
 
 use crate::game_version::GameVersion;
 use crate::model::Player;
@@ -45,8 +46,8 @@ fn read_pointer_vector(
 /// 与运行中 `fm.exe` 的复用会话：只附加一次，后续请求复用已打开的句柄。
 pub(crate) struct Session {
     fm: FmProcess,
-    /// 上次观察到的游戏 `(年, 月)`，用于检测月份推进。
-    last_month: Option<(u16, u8)>,
+    /// 上次观察到的游戏日期，用于检测月份推进。
+    last_game_date: Option<Date>,
     /// 上次观察到的存档标识，用于检测是否读档。
     last_save: Option<save::SaveMark>,
 }
@@ -64,7 +65,7 @@ impl Session {
         }
         Ok(Self {
             fm,
-            last_month: None,
+            last_game_date: None,
             last_save: None,
         })
     }
@@ -105,11 +106,11 @@ impl Session {
                     "检测到读档：读档次数 {} -> {}，重置月份基准",
                     previous.loads, current.loads
                 );
-                self.last_month = None;
+                self.last_game_date = None;
             }
             self.last_save = Some(current);
         }
         let (_, mut players) = manager::read_controlled_club(&self.fm, offsets)?;
-        month::raise_ca_on_new_month(&self.fm, &mut players, &mut self.last_month)
+        month::raise_ca_on_new_month(&self.fm, &mut players, &mut self.last_game_date)
     }
 }

@@ -22,12 +22,24 @@ fn calendar_date_decodes_day_of_year() {
 
 #[test]
 fn month_change_allows_only_next_month() {
-    assert_eq!(month_advanced((2026, 1), (2026, 1)).unwrap(), false);
-    assert_eq!(month_advanced((2026, 1), (2026, 2)).unwrap(), true);
-    assert_eq!(month_advanced((2026, 12), (2027, 1)).unwrap(), true);
-    assert!(month_advanced((2026, 1), (2026, 3)).is_err());
-    assert!(month_advanced((2026, 12), (2026, 1)).is_err());
-    assert!(month_advanced((2026, 12), (2028, 1)).is_err());
-    assert!(month_advanced((2027, 1), (2026, 1)).is_err());
-    assert!(month_advanced((2026, 5), (2027, 6)).is_err());
+    let date = |year, month, day| {
+        Date::from_calendar_date(year, time::Month::try_from(month).unwrap(), day).unwrap()
+    };
+    assert_eq!(
+        month_advanced(date(2026, 1, 1), date(2026, 1, 31)).unwrap(),
+        false
+    );
+    assert_eq!(
+        month_advanced(date(2026, 1, 31), date(2026, 2, 1)).unwrap(),
+        true
+    );
+    assert_eq!(
+        month_advanced(date(2026, 12, 31), date(2027, 1, 1)).unwrap(),
+        true
+    );
+    assert!(month_advanced(date(2026, 1, 1), date(2026, 3, 1)).is_err());
+    assert!(month_advanced(date(2026, 12, 1), date(2026, 1, 1)).is_err());
+    assert!(month_advanced(date(2026, 12, 1), date(2028, 1, 1)).is_err());
+    assert!(month_advanced(date(2027, 1, 1), date(2026, 1, 1)).is_err());
+    assert!(month_advanced(date(2026, 5, 1), date(2027, 6, 1)).is_err());
 }

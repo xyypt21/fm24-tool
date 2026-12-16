@@ -15,20 +15,22 @@ pub(super) fn calendar_date(date: GameDate) -> Result<Date> {
 
 /// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
 /// （含 12 月到次年 1 月），其他变化报错。
-fn month_advanced(previous: (u16, u8), current: (u16, u8)) -> Result<bool> {
-    if previous == current {
+fn month_advanced(previous: Date, current: Date) -> Result<bool> {
+    let previous_month = (previous.year(), previous.month() as u8);
+    let current_month = (current.year(), current.month() as u8);
+    if previous_month == current_month {
         return Ok(false);
     }
-    let (prev_year, prev_month) = previous;
+    let (prev_year, prev_month) = previous_month;
     let next = if prev_month == 12 {
         (prev_year + 1, 1)
     } else {
         (prev_year, prev_month + 1)
     };
-    if current == next {
+    if current_month == next {
         return Ok(true);
     }
-    let (cur_year, cur_month) = current;
+    let (cur_year, cur_month) = current_month;
     bail!(
         "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
         prev_year,
@@ -45,18 +47,17 @@ fn month_advanced(previous: (u16, u8), current: (u16, u8)) -> Result<bool> {
 pub(super) fn raise_ca_on_new_month(
     fm: &FmProcess,
     players: &mut [Player],
-    last_month: &mut Option<(u16, u8)>,
+    last_game_date: &mut Option<Date>,
 ) -> Result<()> {
     let Some(today) = fm.game_date() else {
         return Ok(());
     };
     let date = calendar_date(today)?;
-    let current = (today.year, date.month() as u8);
-    let advance = match *last_month {
-        Some(previous) => month_advanced(previous, current)?,
+    let advance = match *last_game_date {
+        Some(previous) => month_advanced(previous, date)?,
         None => false,
     };
-    *last_month = Some(current);
+    *last_game_date = Some(date);
     if !advance {
         return Ok(());
     }
