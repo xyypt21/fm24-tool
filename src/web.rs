@@ -12,6 +12,9 @@ use crate::monitor::{self, Shared};
 /// 主页模板。
 const INDEX_HTML: &str = include_str!("../assets/index.html");
 
+/// Pico CSS 样式表。
+const PICO_CSS: &str = include_str!("../assets/pico.min.css");
+
 /// 网页 GUI 固定监听端口。
 const PORT: u16 = 8080;
 
@@ -76,6 +79,11 @@ fn handle_request(request: tiny_http::Request, shared: &Shared) {
             StatusCode(200),
             "text/html; charset=utf-8",
             INDEX_HTML.to_string(),
+        ),
+        "/pico.min.css" => (
+            StatusCode(200),
+            "text/css; charset=utf-8",
+            PICO_CSS.to_string(),
         ),
         "/api/snapshot" if request.method() == &Method::Get => (
             StatusCode(200),

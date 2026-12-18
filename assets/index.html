@@ -4,26 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FM24 当前俱乐部</title>
+<link rel="stylesheet" href="/pico.min.css">
 <style>
-  body {
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 1rem;
-    font-family: system-ui, "Microsoft YaHei", sans-serif;
-  }
-  header, #summary { text-align: center; }
-  #club { font-size: 2rem; font-weight: bold; }
-  #error { color: red; min-height: 1.5em; }
-  #summary { color: gray; font-size: .9rem; margin: 1rem 0; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: .5rem; border-bottom: 1px solid #ddd; text-align: left; }
+  #error { color: var(--pico-del-color); min-height: 1.5em; }
   .num { text-align: right; }
-  .ca { color: green; font-weight: bold; }
-  .pa { color: blue; }
 </style>
 </head>
 <body>
-<main>
+<main class="container">
   <header>
     <div id="club">加载中…</div>
     <div id="error"></div>

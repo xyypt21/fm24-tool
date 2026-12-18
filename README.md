@@ -13,7 +13,8 @@ fm24-tool/
 ├── README.md               # 本帮助文档
 ├── AGENTS.md               # 项目约束与维护说明（给协作者/代理看）
 ├── assets/
-│   └── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口
+│   ├── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口并渲染结果
+│   └── pico.min.css        # Pico CSS 样式表（MIT）
 ├── src/
 │   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
 │   ├── model.rs            # 数据结构：Player，以及界面统一的 CA 降序、PA 降序、姓名升序排序
