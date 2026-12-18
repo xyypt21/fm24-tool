@@ -43,7 +43,7 @@ impl Session {
         }
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let last_game_date = month::calendar_date(today)?;
-        let last_save = reload::read_save_mark(&fm).ok_or_else(|| anyhow!("无法读取读档次数"))?;
+        let last_save = reload::read_save_mark(&fm)?;
         Ok(Self {
             fm,
             last_game_date,
@@ -64,9 +64,8 @@ impl Session {
         let game_date = month::calendar_date(today)?;
         let (name, mut players) = manager::read_controlled_club(&self.fm, today)?;
 
-        if let Some(save) = reload::read_save_mark(&self.fm)
-            && save != self.last_save
-        {
+        let save = reload::read_save_mark(&self.fm)?;
+        if save != self.last_save {
             info!(
                 "检测到读档：读档次数 {} -> {save}，重置月份基准",
                 self.last_save
