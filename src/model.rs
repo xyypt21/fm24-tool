@@ -64,7 +64,7 @@ impl Player {
     }
 }
 
-/// 所控俱乐部某一时刻的状态快照：名称、全部球员及当前游戏日期。
+/// 所控俱乐部某一时刻的状态快照：名称、可提升球员（含预览 CA）及当前游戏日期。
 pub(crate) struct Snapshot {
     pub(crate) name: String,
     pub(crate) players: Vec<Player>,

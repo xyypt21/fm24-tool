@@ -61,8 +61,7 @@
 
   function renderPlayers(players) {
     playersEl.replaceChildren();
-    const eligible = players.filter((player) => player.ca < player.ca_limit);
-    for (const player of eligible) {
+    for (const player of players) {
       const row = document.createElement('tr');
       row.append(
         cell(player.name),
@@ -73,7 +72,7 @@
       );
       playersEl.append(row);
     }
-    return { eligible: eligible.length, total: players.length };
+    return players.length;
   }
 
   async function refresh() {
@@ -84,10 +83,10 @@
         clubEl.textContent = data.club;
         errorEl.textContent = '';
         gameDate = data.game_date || '';
-        const counts = renderPlayers(data.players || []);
+        const count = renderPlayers(data.players || []);
         const parts = [];
         if (gameDate) parts.push('游戏日期 ' + gameDate);
-        parts.push(`可提升 ${counts.eligible} / 共 ${counts.total} 名球员`);
+        parts.push(`可提升 ${count} 名球员`);
         parts.push('上次更新 ' + new Date().toLocaleTimeString());
         summaryEl.textContent = parts.join(' · ');
       } else {
