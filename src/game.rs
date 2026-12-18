@@ -24,23 +24,25 @@ fn current_date(fm: &FmProcess) -> Result<(GameDate, Date)> {
     Ok((today, date))
 }
 
-/// 与运行中 `fm.exe` 的复用会话：复用已附加的进程句柄，并保存上次成功读取的
-/// 月份基准与读档次数。
-///
-/// 会话随 `fm.exe` 进程存活，不因主菜单或临时读取失败而丢弃；读取失败时保留
-/// 上次基准，下次读取成功后据此判断月份推进或读档。
-pub(crate) struct Session {
-    fm: FmProcess,
+/// 已观察到的游戏存档基准：上次成功读取的游戏月份与读档次数。
+struct Baseline {
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Date,
     /// 上次观察到的读档次数，用于检测是否读档。
     last_save: u64,
 }
 
+/// 与运行中 `fm.exe` 的复用会话：只附加一次进程句柄，后续轮询复用。
+///
+/// 会话随 `fm.exe` 进程存活，不在主菜单或读取失败时丢弃；尚未读到存档状态
+/// （或处于主菜单）时 `baseline` 为空，读取到后建立基准。
+pub(crate) struct Session {
+    fm: FmProcess,
+    baseline: Option<Baseline>,
+}
+
 impl Session {
-    /// 附加到运行中的 `fm.exe`，校验游戏版本，并记录当前游戏月份与读档次数。
-    ///
-    /// 当前无法读取游戏日期（如主菜单）或读档次数时返回错误，调用方稍后重试。
+    /// 附加到运行中的 `fm.exe` 并校验游戏版本；不要求当前已进入存档。
     pub(crate) fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
@@ -50,13 +52,7 @@ impl Session {
                 fm.build.version().display_name()
             ));
         }
-        let (_, last_game_date) = current_date(&fm)?;
-        let last_save = reload::read_save_mark(&fm).ok_or_else(|| anyhow!("无法读取读档次数"))?;
-        Ok(Self {
-            fm,
-            last_game_date,
-            last_save,
-        })
+        Ok(Self { fm, baseline: None })
     }
 
     /// 检查已附加的 `fm.exe` 是否仍在运行。
@@ -67,31 +63,44 @@ impl Session {
     /// 检查游戏月份，推进 1 个月时提升所控俱乐部球员的 CA（不超过 PA），
     /// 并返回最新的俱乐部名称、球员及游戏日期。
     ///
+    /// 首次读取到存档状态时只建立月份基准，不提升 CA。
+    ///
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
     pub(crate) fn advance_month(&mut self) -> Result<(String, Vec<Player>, Date)> {
         let (today, game_date) = current_date(&self.fm)?;
-        let reloaded = if let Some(current) = reload::read_save_mark(&self.fm) {
-            let reloaded = current != self.last_save;
-            if reloaded {
-                info!(
-                    "检测到读档：读档次数 {} -> {current}，重置月份基准",
-                    self.last_save
-                );
-                self.last_game_date = game_date;
+        let save = reload::read_save_mark(&self.fm);
+        let mut should_raise = false;
+        match save {
+            Some(loads) => {
+                if let Some(baseline) = self.baseline.as_mut() {
+                    if baseline.last_save != loads {
+                        info!(
+                            "检测到读档：读档次数 {} -> {loads}，重置月份基准",
+                            baseline.last_save
+                        );
+                        baseline.last_save = loads;
+                        baseline.last_game_date = game_date;
+                    } else {
+                        should_raise = true;
+                    }
+                } else {
+                    self.baseline = Some(Baseline {
+                        last_game_date: game_date,
+                        last_save: loads,
+                    });
+                }
             }
-            self.last_save = current;
-            reloaded
-        } else {
-            false
-        };
+            None if self.baseline.is_some() => should_raise = true,
+            None => return Err(anyhow!("无法读取读档次数")),
+        }
         let (name, mut players) = manager::read_controlled_club(&self.fm, today)?;
-        if !reloaded {
+        if should_raise && let Some(baseline) = self.baseline.as_mut() {
             growth::raise_ca_on_new_month(
                 &self.fm,
                 &mut players,
                 game_date,
-                &mut self.last_game_date,
+                &mut baseline.last_game_date,
             )?;
         }
         Ok((name, players, game_date))
