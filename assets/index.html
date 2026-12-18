@@ -100,7 +100,7 @@
       const players = row.players || [];
       if (players.length === 0) {
         const tr = document.createElement('tr');
-        tr.append(cell(row.position), cell('-'), cell('-'), cell('-'), cell('-'), cell('-'), cell('-'));
+        tr.append(cell(row.position), cell('-'), cell('-'), cell('-'), cell('-'));
         positionTableEl.append(tr);
         continue;
       }
