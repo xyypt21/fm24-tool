@@ -2,8 +2,6 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU8;
 
 use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
@@ -15,24 +13,21 @@ const MIN_MAX_AGE: u8 = 10;
 /// 年龄上限允许的最大值。
 const MAX_MAX_AGE: u8 = 60;
 
-/// 后台线程与网页共享的年龄上限。
-pub(crate) type SharedSettings = Arc<AtomicU8>;
-
 #[derive(Serialize, Deserialize)]
 struct StoredSettings {
     max_age: u8,
 }
 
-/// 启动时读取年龄上限；文件不存在或无效时使用默认的 24 岁。
-pub(crate) fn load_settings() -> SharedSettings {
+/// 从 `%APPDATA%\fm24-tool\settings.json` 读取年龄上限；文件不存在或无效时使用默认的 24 岁。
+pub(crate) fn load_max_age() -> u8 {
     let path = match find_settings_dir() {
         Ok(dir) => dir.join("settings.json"),
         Err(error) => {
             log::warn!("{error:#}，使用默认年龄上限 {DEFAULT_MAX_AGE}");
-            return Arc::new(AtomicU8::new(DEFAULT_MAX_AGE));
+            return DEFAULT_MAX_AGE;
         }
     };
-    let max_age = match fs::read_to_string(&path) {
+    match fs::read_to_string(&path) {
         Ok(text) => match serde_json::from_str::<StoredSettings>(&text) {
             Ok(stored) if (MIN_MAX_AGE..=MAX_MAX_AGE).contains(&stored.max_age) => stored.max_age,
             _ => {
@@ -51,8 +46,7 @@ pub(crate) fn load_settings() -> SharedSettings {
             );
             DEFAULT_MAX_AGE
         }
-    };
-    Arc::new(AtomicU8::new(max_age))
+    }
 }
 
 /// 校验年龄上限并保存到 `%APPDATA%\fm24-tool\settings.json`。
@@ -64,9 +58,12 @@ pub(crate) fn save_max_age(max_age: u8) -> Result<()> {
     fs::create_dir_all(&dir)
         .map_err(|error| anyhow!("无法创建设置目录 {}：{error}", dir.display()))?;
     let path = dir.join("settings.json");
+    let temp = dir.join("settings.json.tmp");
     let json = serde_json::to_string_pretty(&StoredSettings { max_age })?;
-    fs::write(&path, json)
-        .map_err(|error| anyhow!("无法写入设置文件 {}：{error}", path.display()))?;
+    fs::write(&temp, json)
+        .map_err(|error| anyhow!("无法写入设置文件 {}：{error}", temp.display()))?;
+    fs::rename(&temp, &path)
+        .map_err(|error| anyhow!("无法保存设置文件 {}：{error}", path.display()))?;
     Ok(())
 }
 

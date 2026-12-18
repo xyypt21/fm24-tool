@@ -13,14 +13,11 @@
     <p id="error" aria-live="polite"></p>
   </header>
   <p><small id="summary"></small></p>
-  <form id="settings-form">
-    <label for="max-age">CA 增长年龄上限（低于此年龄才增长，不含）</label>
-    <fieldset role="group">
-      <input id="max-age" type="number" min="10" max="60" step="1" value="24" required>
-      <button type="submit">保存</button>
-    </fieldset>
+  <p>
+    CA 增长年龄上限
+    <input id="max-age" type="number" min="10" max="60" step="1" value="24" aria-label="CA 增长年龄上限（低于此年龄才增长，不含）" style="width: 5rem">
     <small id="settings-status" aria-live="polite"></small>
-  </form>
+  </p>
   <div class="overflow-auto" style="max-height: 70vh">
     <table class="striped">
       <thead>
@@ -35,7 +32,6 @@
   const errorEl = document.getElementById('error');
   const summaryEl = document.getElementById('summary');
   const playersEl = document.getElementById('players');
-  const settingsForm = document.getElementById('settings-form');
   const maxAgeEl = document.getElementById('max-age');
   const settingsStatusEl = document.getElementById('settings-status');
   let playerCount = null;
@@ -66,9 +62,6 @@
     try {
       const res = await fetch('/api/snapshot', { cache: 'no-store' });
       const data = await res.json();
-      if (document.activeElement !== maxAgeEl) {
-        maxAgeEl.value = data.max_age;
-      }
       if (data.ok) {
         clubEl.textContent = data.club;
         errorEl.textContent = '';
@@ -89,8 +82,17 @@
     }
   }
 
-  settingsForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
+  async function loadSettings() {
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      const data = await res.json();
+      maxAgeEl.value = data.max_age;
+    } catch {
+      settingsStatusEl.textContent = '读取设置失败';
+    }
+  }
+
+  async function saveSettings() {
     settingsStatusEl.textContent = '';
     try {
       const res = await fetch('/api/settings', {
@@ -108,8 +110,10 @@
     } catch {
       settingsStatusEl.textContent = '连接失败';
     }
-  });
+  }
 
+  maxAgeEl.addEventListener('change', saveSettings);
+  loadSettings();
   refresh();
   setInterval(refresh, 10000);
 </script>
