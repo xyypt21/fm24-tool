@@ -24,19 +24,23 @@ fn current_date(fm: &FmProcess) -> Result<(GameDate, Date)> {
     Ok((today, date))
 }
 
-/// 与运行中 `fm.exe` 的复用会话：只附加一次，后续请求复用已打开的句柄。
+/// 与运行中 `fm.exe` 的复用会话：复用已附加的进程句柄，并保存上次成功读取的
+/// 月份基准与读档次数。
+///
+/// 会话随 `fm.exe` 进程存活，不因主菜单或临时读取失败而丢弃；读取失败时保留
+/// 上次基准，下次读取成功后据此判断月份推进或读档。
 pub(crate) struct Session {
     fm: FmProcess,
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Date,
     /// 上次观察到的读档次数，用于检测是否读档。
-    last_save: Option<u64>,
+    last_save: u64,
 }
 
 impl Session {
     /// 附加到运行中的 `fm.exe`，校验游戏版本，并记录当前游戏月份与读档次数。
     ///
-    /// 当前无法读取游戏日期（如主菜单）时返回错误，调用方稍后重试附加。
+    /// 当前无法读取游戏日期（如主菜单）或读档次数时返回错误，调用方稍后重试。
     pub(crate) fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
@@ -47,7 +51,7 @@ impl Session {
             ));
         }
         let (_, last_game_date) = current_date(&fm)?;
-        let last_save = reload::read_save_mark(&fm);
+        let last_save = reload::read_save_mark(&fm).ok_or_else(|| anyhow!("无法读取读档次数"))?;
         Ok(Self {
             fm,
             last_game_date,
@@ -68,14 +72,15 @@ impl Session {
     pub(crate) fn advance_month(&mut self) -> Result<(String, Vec<Player>, Date)> {
         let (today, game_date) = current_date(&self.fm)?;
         let reloaded = if let Some(current) = reload::read_save_mark(&self.fm) {
-            let previous = self.last_save.replace(current);
-            let reloaded = previous.is_some_and(|previous| previous != current);
-            if let Some(previous) = previous.filter(|previous| *previous != current) {
-                info!("检测到读档：读档次数 {previous} -> {current}，重置月份基准");
-            }
+            let reloaded = current != self.last_save;
             if reloaded {
+                info!(
+                    "检测到读档：读档次数 {} -> {current}，重置月份基准",
+                    self.last_save
+                );
                 self.last_game_date = game_date;
             }
+            self.last_save = current;
             reloaded
         } else {
             false
