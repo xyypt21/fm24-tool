@@ -27,9 +27,9 @@ pub(super) fn raise_ca_on_new_month(
     }
 
     let ca_offset = schema_offset(fm, "p_ca")? as u64;
-    let (raised, full) = raise_players_ca(fm, players, ca_offset)?;
+    let raised = raise_players_ca(fm, players, ca_offset)?;
     info!(
-        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA，{full} 人已达 PA",
+        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA",
         previous.year(),
         previous.month() as u8,
         date.year(),
@@ -39,22 +39,15 @@ pub(super) fn raise_ca_on_new_month(
     Ok(())
 }
 
-/// 提升全部球员的 CA，返回（提升人数，已达 PA 人数）。
-fn raise_players_ca(
-    fm: &FmProcess,
-    players: &mut [Player],
-    ca_offset: u64,
-) -> Result<(usize, usize)> {
+/// 提升全部球员的 CA，返回提升人数。
+fn raise_players_ca(fm: &FmProcess, players: &mut [Player], ca_offset: u64) -> Result<usize> {
     let mut raised = 0;
-    let mut full = 0;
     for player in players {
         if raise_player_ca(fm, player, ca_offset)? {
             raised += 1;
-        } else {
-            full += 1;
         }
     }
-    Ok((raised, full))
+    Ok(raised)
 }
 
 /// 提升单个球员的 CA 并写回校验；已达 PA 时返回 `Ok(false)`。
