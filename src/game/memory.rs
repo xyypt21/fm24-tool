@@ -30,18 +30,11 @@ pub(super) fn schema_offset(fm: &FmProcess, field: &str) -> Result<usize> {
 
 /// 读取当前读档次数；地址无效、读取失败或次数为 0 时报错。
 pub(super) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
-    let static_addr = fm
-        .gp_base
-        .checked_add(SAVEGAME_ID_RVA)
-        .ok_or_else(|| anyhow!("读档标识地址溢出"))?;
-    let object = read_u64(fm, static_addr)?;
+    let object = read_u64(fm, fm.gp_base + SAVEGAME_ID_RVA)?;
     if !(0x10000..0x7FFF_FFFF_FFFF).contains(&object) {
         bail!("读档对象地址无效：0x{object:X}");
     }
-    let loads_addr = object
-        .checked_add(SAVEGAME_LOADS_OFF)
-        .ok_or_else(|| anyhow!("读档次数地址溢出"))?;
-    let loads = read_u64(fm, loads_addr)?;
+    let loads = read_u64(fm, object + SAVEGAME_LOADS_OFF)?;
     if loads == 0 {
         bail!("读档次数为 0");
     }
