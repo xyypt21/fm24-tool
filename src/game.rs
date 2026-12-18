@@ -17,11 +17,9 @@ use crate::game_version::GameVersion;
 use crate::model::Player;
 use crate::process::FmProcess;
 
-/// 读取当前游戏内日期及对应的日历日期。
-fn current_date(fm: &FmProcess) -> Result<(GameDate, Date)> {
-    let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
-    let date = month::calendar_date(today)?;
-    Ok((today, date))
+/// 读取当前游戏内日期。
+fn read_game_date(fm: &FmProcess) -> Result<GameDate> {
+    fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))
 }
 
 /// 与运行中 `fm.exe` 的复用会话：成功读取当前存档状态后创建，复用已附加的
@@ -49,7 +47,7 @@ impl Session {
                 fm.build.version().display_name()
             ));
         }
-        let (_, last_game_date) = current_date(&fm)?;
+        let last_game_date = month::calendar_date(read_game_date(&fm)?)?;
         let last_save = reload::read_save_mark(&fm).ok_or_else(|| anyhow!("无法读取读档次数"))?;
         Ok(Self {
             fm,
@@ -64,7 +62,8 @@ impl Session {
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
     pub(crate) fn advance_month(&mut self) -> Result<(String, Vec<Player>, Date)> {
-        let (today, game_date) = current_date(&self.fm)?;
+        let today = read_game_date(&self.fm)?;
+        let game_date = month::calendar_date(today)?;
         let reloaded = if let Some(current) = reload::read_save_mark(&self.fm) {
             let reloaded = current != self.last_save;
             if reloaded {
