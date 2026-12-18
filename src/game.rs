@@ -62,29 +62,21 @@ impl Session {
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = month::calendar_date(today)?;
-        let reloaded = if let Some(current) = reload::read_save_mark(&self.fm) {
-            let reloaded = current != self.last_save;
-            if reloaded {
-                info!(
-                    "检测到读档：读档次数 {} -> {current}，重置月份基准",
-                    self.last_save
-                );
-                self.last_game_date = game_date;
-            }
-            self.last_save = current;
-            reloaded
-        } else {
-            false
-        };
         let (name, mut players) = manager::read_controlled_club(&self.fm, today)?;
-        if !reloaded {
-            growth::raise_ca_on_new_month(
-                &self.fm,
-                &mut players,
-                game_date,
-                &mut self.last_game_date,
-            )?;
+
+        if let Some(save) = reload::read_save_mark(&self.fm)
+            && save != self.last_save
+        {
+            info!(
+                "检测到读档：读档次数 {} -> {save}，重置月份基准",
+                self.last_save
+            );
+            self.last_save = save;
+            self.last_game_date = game_date;
+            return Ok((name, players, game_date));
         }
+
+        growth::raise_ca_on_new_month(&self.fm, &mut players, game_date, &mut self.last_game_date)?;
         Ok((name, players, game_date))
     }
 }
