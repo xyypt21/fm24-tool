@@ -15,9 +15,17 @@
   <p><small id="summary"></small></p>
   <p>
     CA 增长年龄上限
-    <input id="max-age" type="number" min="10" max="60" step="1" value="24" aria-label="CA 增长年龄上限（低于此年龄才增长，不含）" style="width: 5rem">
+    <input id="max-age" type="number" min="10" max="60" step="1" value="24" aria-label="CA 增长年龄上限（达到或超过此年龄不增长）" style="width: 5rem">
     每月 CA 增量
     <input id="ca-gain" type="number" min="1" max="200" step="1" value="1" aria-label="每月 CA 增量" style="width: 5rem">
+  </p>
+  <p>
+    70% 阈值年龄
+    <input id="age-young" type="number" min="10" max="60" step="1" value="18" aria-label="70% 阈值年龄（低于此年龄 CA 阈值为 PA 的 70%）" style="width: 5rem">
+    80% 阈值年龄
+    <input id="age-mid" type="number" min="10" max="60" step="1" value="20" aria-label="80% 阈值年龄（低于此年龄 CA 阈值为 PA 的 80%）" style="width: 5rem">
+    90% 阈值年龄
+    <input id="age-old" type="number" min="10" max="60" step="1" value="22" aria-label="90% 阈值年龄（低于此年龄 CA 阈值为 PA 的 90%）" style="width: 5rem">
     <small id="settings-status" aria-live="polite"></small>
   </p>
   <div class="overflow-auto" style="max-height: 70vh">
@@ -36,6 +44,9 @@
   const playersEl = document.getElementById('players');
   const maxAgeEl = document.getElementById('max-age');
   const caGainEl = document.getElementById('ca-gain');
+  const ageYoungEl = document.getElementById('age-young');
+  const ageMidEl = document.getElementById('age-mid');
+  const ageOldEl = document.getElementById('age-old');
   const settingsStatusEl = document.getElementById('settings-status');
   let playerCount = null;
   let gameDate = '';
@@ -91,6 +102,9 @@
       const data = await res.json();
       maxAgeEl.value = data.max_age;
       caGainEl.value = data.ca_gain;
+      ageYoungEl.value = data.age_young;
+      ageMidEl.value = data.age_mid;
+      ageOldEl.value = data.age_old;
     } catch {
       settingsStatusEl.textContent = '读取设置失败';
     }
@@ -105,6 +119,9 @@
         body: JSON.stringify({
           max_age: Number(maxAgeEl.value),
           ca_gain: Number(caGainEl.value),
+          age_young: Number(ageYoungEl.value),
+          age_mid: Number(ageMidEl.value),
+          age_old: Number(ageOldEl.value),
         }),
       });
       const data = await res.json();
@@ -114,14 +131,18 @@
       }
       maxAgeEl.value = data.max_age;
       caGainEl.value = data.ca_gain;
+      ageYoungEl.value = data.age_young;
+      ageMidEl.value = data.age_mid;
+      ageOldEl.value = data.age_old;
       settingsStatusEl.textContent = '已保存';
     } catch {
       settingsStatusEl.textContent = '连接失败';
     }
   }
 
-  maxAgeEl.addEventListener('change', saveSettings);
-  caGainEl.addEventListener('change', saveSettings);
+  for (const el of [maxAgeEl, caGainEl, ageYoungEl, ageMidEl, ageOldEl]) {
+    el.addEventListener('change', saveSettings);
+  }
   loadSettings();
   refresh();
   setInterval(refresh, 10000);

@@ -10,8 +10,14 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Settings {
-    /// CA 增长年龄上限：低于该年龄（不含）才提升。
+    /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
     pub(crate) max_age: u8,
+    /// 低于该年龄时 CA 阈值为 PA 的 70%（向下截断）。
+    pub(crate) age_young: u8,
+    /// 低于该年龄时 CA 阈值为 PA 的 80%（向下截断）。
+    pub(crate) age_mid: u8,
+    /// 低于该年龄时 CA 阈值为 PA 的 90%（向下截断）。
+    pub(crate) age_old: u8,
     /// 每月 CA 提升量。
     pub(crate) ca_gain: u8,
 }
@@ -20,15 +26,43 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             max_age: 24,
+            age_young: 18,
+            age_mid: 20,
+            age_old: 22,
             ca_gain: 1,
         }
     }
 }
 
 impl Settings {
-    /// 设置值是否有效。
+    /// 设置值是否有效：四个年龄在 10-60 岁之间且按 70% ≤ 80% ≤ 90% ≤ 年龄上限排列，
+    /// 每月增量为 1-200。
     fn is_valid(&self) -> bool {
-        (10..=60).contains(&self.max_age) && (1..=200).contains(&self.ca_gain)
+        (10..=60).contains(&self.age_young)
+            && (10..=60).contains(&self.age_mid)
+            && (10..=60).contains(&self.age_old)
+            && (10..=60).contains(&self.max_age)
+            && self.age_young <= self.age_mid
+            && self.age_mid <= self.age_old
+            && self.age_old <= self.max_age
+            && (1..=200).contains(&self.ca_gain)
+    }
+
+    /// 计算球员当前年龄对应的 CA 阈值：低于三档分界年龄时分别为 PA 的 70%/80%/90%
+    /// （向下截断），低于年龄上限时为 PA 的 100%，达到年龄上限时为当前 CA。
+    pub(crate) fn calculate_ca_limit(&self, age: f64, ca: u16, pa: u16) -> u16 {
+        let percent = if age < f64::from(self.age_young) {
+            70
+        } else if age < f64::from(self.age_mid) {
+            80
+        } else if age < f64::from(self.age_old) {
+            90
+        } else if age < f64::from(self.max_age) {
+            100
+        } else {
+            return ca;
+        };
+        (u32::from(pa) * percent / 100) as u16
     }
 }
 
@@ -77,3 +111,6 @@ fn find_settings_path() -> PathBuf {
         .unwrap_or_else(std::env::temp_dir);
     appdata.join("fm24-tool").join("settings.json")
 }
+
+#[cfg(test)]
+mod tests;

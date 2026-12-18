@@ -65,7 +65,7 @@ fn format_state_json(shared: &Shared) -> String {
     .to_string()
 }
 
-/// 读取并保存网页提交的年龄上限，返回状态码与 JSON 响应体。
+/// 读取并保存网页提交的设置，返回状态码与 JSON 响应体。
 fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) {
     let mut body = String::new();
     if let Err(error) = request.as_reader().read_to_string(&mut body) {
@@ -83,6 +83,9 @@ fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) 
         serde_json::json!({
             "ok": true,
             "max_age": saved.max_age,
+            "age_young": saved.age_young,
+            "age_mid": saved.age_mid,
+            "age_old": saved.age_old,
             "ca_gain": saved.ca_gain,
         })
         .to_string(),
@@ -135,6 +138,9 @@ fn handle_request(mut request: tiny_http::Request, shared: &Shared) {
                 "application/json; charset=utf-8",
                 serde_json::json!({
                     "max_age": saved.max_age,
+                    "age_young": saved.age_young,
+                    "age_mid": saved.age_mid,
+                    "age_old": saved.age_old,
                     "ca_gain": saved.ca_gain,
                 })
                 .to_string(),

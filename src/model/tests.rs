@@ -1,42 +1,99 @@
-//! 球员模型与 CA 增长年龄限制的单元测试。
+//! 球员模型与 CA 增长年龄阈值的单元测试。
 
 use super::*;
+use crate::settings::Settings;
 
 fn player(ca: u16, pa: u16, age: f64) -> Player {
-    Player::new(0, 0, "测试球员".to_string(), ca, pa, age).unwrap()
+    Player::new(
+        0,
+        0,
+        "测试球员".to_string(),
+        ca,
+        pa,
+        age,
+        &Settings::default(),
+    )
+    .unwrap()
 }
 
 #[test]
-fn raise_ca_only_below_age_limit() {
-    let mut young = player(100, 120, 23.9);
-    assert_eq!(young.raise_ca(24, 1), Some(101));
-    assert_eq!(young.ca, 101);
-
-    let mut adult = player(100, 120, 24.0);
-    assert_eq!(adult.raise_ca(24, 1), None);
-    assert_eq!(adult.ca, 100);
-
-    let mut custom = player(100, 120, 19.9);
-    assert_eq!(custom.raise_ca(20, 1), Some(101));
-    assert_eq!(custom.raise_ca(19, 1), None);
+fn calculate_ca_limit_follows_age_bands() {
+    let settings = Settings::default();
+    let cases = [
+        (17.9, 95),  // 70% of 137 = 95.9，向下截断
+        (18.0, 109), // 80% of 137 = 109.6
+        (19.9, 109),
+        (20.0, 123), // 90% of 137 = 123.3
+        (21.9, 123),
+        (22.0, 137),
+        (23.9, 137),
+        (24.0, 100), // 年龄上限及以上：阈值为当前 CA
+    ];
+    for (age, limit) in cases {
+        let current = player(100, 137, age);
+        assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
+        assert_eq!(settings.calculate_ca_limit(age, 100, 137), limit);
+    }
 }
 
 #[test]
-fn raise_ca_uses_configured_gain_and_caps_at_pa() {
-    let mut young = player(100, 120, 20.0);
-    assert_eq!(young.raise_ca(24, 3), Some(103));
-    assert_eq!(young.raise_ca(24, 5), Some(108));
-    assert_eq!(young.raise_ca(24, 50), Some(120));
-    assert_eq!(young.raise_ca(24, 1), None);
+fn raise_ca_caps_at_age_threshold() {
+    let mut youngest = player(94, 137, 17.0);
+    assert_eq!(youngest.ca_limit, 95);
+    assert_eq!(youngest.raise_ca(5), Some(95));
+    assert_eq!(youngest.raise_ca(1), None);
 
-    let mut zero_gain = player(100, 120, 20.0);
-    assert_eq!(zero_gain.raise_ca(24, 0), None);
+    let mut young = player(108, 137, 18.0);
+    assert_eq!(young.ca_limit, 109);
+    assert_eq!(young.raise_ca(5), Some(109));
+    assert_eq!(young.raise_ca(1), None);
+
+    let mut older = player(122, 137, 21.9);
+    assert_eq!(older.ca_limit, 123);
+    assert_eq!(older.raise_ca(5), Some(123));
+    assert_eq!(older.raise_ca(1), None);
+
+    let mut adult = player(136, 137, 22.0);
+    assert_eq!(adult.ca_limit, 137);
+    assert_eq!(adult.raise_ca(5), Some(137));
+    assert_eq!(adult.raise_ca(1), None);
+
+    let mut zero_gain = player(100, 137, 20.0);
+    assert_eq!(zero_gain.raise_ca(0), None);
     assert_eq!(zero_gain.ca, 100);
 }
 
 #[test]
-fn raise_ca_stops_at_pa() {
-    let mut player = player(120, 120, 18.0);
-    assert_eq!(player.raise_ca(24, 1), None);
-    assert_eq!(player.ca, 120);
+fn raise_ca_stops_at_max_age() {
+    let mut veteran = player(100, 150, 24.0);
+    assert_eq!(veteran.ca_limit, 100);
+    assert_eq!(veteran.raise_ca(1), None);
+    assert_eq!(veteran.ca, 100);
+}
+
+#[test]
+fn custom_age_thresholds_are_used() {
+    let settings = Settings {
+        max_age: 20,
+        age_young: 15,
+        age_mid: 17,
+        age_old: 19,
+        ca_gain: 3,
+    };
+    let cases = [
+        (14.9, 105), // 70% of 150
+        (15.0, 120), // 80% of 150
+        (17.0, 135), // 90% of 150
+        (19.0, 150), // 100% of 150
+        (20.0, 104), // 年龄上限及以上：阈值为当前 CA
+    ];
+    for (age, limit) in cases {
+        let current = Player::new(0, 0, "测试球员".to_string(), 104, 150, age, &settings).unwrap();
+        assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
+    }
+
+    let mut youngest =
+        Player::new(0, 0, "测试球员".to_string(), 104, 150, 14.9, &settings).unwrap();
+    assert_eq!(youngest.raise_ca(settings.ca_gain), Some(105));
+    assert_eq!(youngest.raise_ca(settings.ca_gain), None);
 }
