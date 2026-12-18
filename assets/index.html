@@ -49,8 +49,6 @@
   const errorEl = document.getElementById('error');
   const summaryEl = document.getElementById('summary');
   const playersEl = document.getElementById('players');
-  let playerCount = null;
-  let gameDate = '';
 
   function cell(text, className) {
     const td = document.createElement('td');
@@ -61,7 +59,6 @@
 
   function renderPlayers(players) {
     playersEl.replaceChildren();
-    playerCount = players.length;
     for (const player of players) {
       const row = document.createElement('tr');
       row.append(
@@ -74,30 +71,36 @@
     }
   }
 
-  async function refresh() {
-    try {
-      const res = await fetch('/api/club', { cache: 'no-store' });
-      const data = await res.json();
-      if (data.ok) {
-        clubEl.textContent = data.club;
-        errorEl.textContent = '';
-        gameDate = data.game_date || '';
-        renderPlayers(data.players || []);
-      } else {
-        errorEl.textContent = data.error || '读取失败';
-      }
-    } catch (e) {
-      errorEl.textContent = '无法连接本地服务：' + e.message;
-    }
+  function render(data) {
+    const players = data.players || [];
+    clubEl.textContent = data.club || '加载中…';
+    errorEl.textContent = data.ok ? '' : (data.error || '读取失败');
+    renderPlayers(players);
     const parts = [];
-    if (gameDate) parts.push('游戏日期 ' + gameDate);
-    if (playerCount !== null) parts.push(`共 ${playerCount} 名球员`);
+    if (data.game_date) parts.push('游戏日期 ' + data.game_date);
+    if (data.ok) parts.push(`共 ${players.length} 名球员`);
     parts.push('上次更新 ' + new Date().toLocaleTimeString());
     summaryEl.textContent = parts.join(' · ');
   }
 
-  refresh();
-  setInterval(refresh, 10000);
+  let version = null;
+
+  async function watch() {
+    for (;;) {
+      const query = version === null ? '' : `?after=${version}`;
+      try {
+        const res = await fetch('/api/club' + query, { cache: 'no-store' });
+        const data = await res.json();
+        version = data.version;
+        render(data);
+      } catch (e) {
+        errorEl.textContent = '无法连接本地服务：' + e.message;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+  }
+
+  watch();
 </script>
 </body>
 </html>
