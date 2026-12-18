@@ -4,7 +4,6 @@ mod date;
 mod growth;
 mod manager;
 mod memory;
-mod pointer;
 mod reload;
 mod squad;
 
