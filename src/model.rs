@@ -48,11 +48,6 @@ impl Player {
         })
     }
 
-    /// 当前能力值，用于排序。
-    pub(crate) fn ca(&self) -> u16 {
-        self.ca
-    }
-
     /// 将 CA 提升 1，但不超过 PA；返回提升后的 CA，已满则不提升并返回 `None`。
     pub(crate) fn raise_ca(&mut self) -> Option<u16> {
         if self.ca >= self.pa {
@@ -63,7 +58,11 @@ impl Player {
     }
 }
 
-/// 按 CA 降序、姓名升序排序，作为界面统一展示顺序。
+/// 按 CA 降序、PA 降序、姓名升序排序，作为界面统一展示顺序。
 pub(crate) fn sort_players(players: &mut [Player]) {
-    players.sort_by(|a, b| b.ca().cmp(&a.ca()).then_with(|| a.name.cmp(&b.name)));
+    players.sort_by(|a, b| {
+        b.ca.cmp(&a.ca)
+            .then_with(|| b.pa.cmp(&a.pa))
+            .then_with(|| a.name.cmp(&b.name))
+    });
 }
