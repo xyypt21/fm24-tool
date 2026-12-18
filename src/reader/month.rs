@@ -1,6 +1,7 @@
 //! 游戏月份推进检测及球员 CA 提升。
 
 use anyhow::{Result, anyhow, bail};
+use log::info;
 use time::Date;
 
 use crate::game_date::GameDate;
@@ -50,7 +51,8 @@ pub(super) fn raise_ca_on_new_month(
     date: Date,
     last_game_date: &mut Option<Date>,
 ) -> Result<()> {
-    let advance = match *last_game_date {
+    let previous = *last_game_date;
+    let advance = match previous {
         Some(previous) => month_advanced(previous, date)?,
         None => false,
     };
@@ -62,8 +64,11 @@ pub(super) fn raise_ca_on_new_month(
         .schemas()
         .offset_of("p_ca")
         .ok_or_else(|| anyhow!("p_ca 未映射"))? as u64;
+    let mut raised = 0;
+    let mut full = 0;
     for player in players.iter_mut() {
         let Some(ca) = player.raise_ca() else {
+            full += 1;
             continue;
         };
         let addr = player.addr + ca_offset;
@@ -79,6 +84,16 @@ pub(super) fn raise_ca_on_new_month(
                 player.name
             );
         }
+        raised += 1;
+    }
+    if let Some(previous) = previous {
+        info!(
+            "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA，{full} 人已达 PA",
+            previous.year(),
+            previous.month() as u8,
+            date.year(),
+            date.month() as u8
+        );
     }
     players.sort_by(|a, b| b.ca().cmp(&a.ca()).then_with(|| a.name.cmp(&b.name)));
     Ok(())
