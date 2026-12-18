@@ -105,12 +105,7 @@ impl Session {
             self.last_save = Some(current);
         }
         let (name, mut players, game_date) = self.read_state()?;
-        month::raise_ca_on_new_month(
-            &self.fm,
-            &mut players,
-            game_date,
-            &mut self.last_game_date,
-        )?;
+        month::raise_ca_on_new_month(&self.fm, &mut players, game_date, &mut self.last_game_date)?;
         Ok((name, players, game_date))
     }
 }

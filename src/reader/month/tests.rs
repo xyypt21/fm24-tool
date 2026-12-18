@@ -16,7 +16,13 @@ fn calendar_date_decodes_day_of_year() {
     assert_eq!(date(60, 2024), Some((2024, 2, 29)));
     assert_eq!(date(61, 2024), Some((2024, 3, 1)));
     assert_eq!(date(365, 2026), Some((2026, 12, 31)));
-    assert!(calendar_date(GameDate { day: 366, year: 2026 }).is_err());
+    assert!(
+        calendar_date(GameDate {
+            day: 366,
+            year: 2026
+        })
+        .is_err()
+    );
     assert!(calendar_date(GameDate { day: 0, year: 2026 }).is_err());
 }
 
