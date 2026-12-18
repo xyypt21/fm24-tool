@@ -5,6 +5,7 @@
 //! 这里用 `#[path]` 原样引入，不修改上游文件。
 
 mod model;
+mod monitor;
 mod offsets;
 mod reader;
 mod upstream;
