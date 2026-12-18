@@ -4,8 +4,9 @@ use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
 
-use super::date::decimal_age;
+use super::date::{calendar_date, decimal_age};
 use super::pointer::read_pointer_vector;
+use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{
     LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
@@ -66,8 +67,13 @@ fn read_team_players(fm: &FmProcess, team: u64, today: Date) -> Result<Vec<Playe
             .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少生日"))?;
         let dob_day = u16::from_le_bytes([dob[0], dob[1]]) & 0x1FF;
         let dob_year = u16::from_le_bytes([dob[2], dob[3]]);
-        let age = decimal_age(dob_day, dob_year, today)
-            .map_err(|e| anyhow!("球员 0x{addr:X} 年龄计算失败：{e}"))?;
+        let dob = calendar_date(GameDate {
+            day: dob_day,
+            year: dob_year,
+        })
+        .map_err(|e| anyhow!("球员 0x{addr:X} 生日无效：{e}"))?;
+        let age =
+            decimal_age(dob, today).map_err(|e| anyhow!("球员 0x{addr:X} 年龄计算失败：{e}"))?;
         players.push(Player::new(addr, shift, name, ca, pa, age)?);
     }
     Ok(players)
