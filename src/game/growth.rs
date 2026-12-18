@@ -9,16 +9,19 @@ use super::memory::{lookup_schema_offset, read_u16};
 use crate::model::{Player, sort_players};
 use crate::process::FmProcess;
 
-/// 筛选当前能够提升 CA 的球员，保留游戏内实际 CA，不修改 CA 也不写入游戏内存。
+/// 筛选当前能够按每月增量提升 CA 且提升后不超过阈值的球员，
+/// 保留游戏内实际 CA，不修改 CA 也不写入游戏内存。
 ///
-/// 已达到 CA 阈值的球员不包含在结果中。
+/// 提升后超过 CA 阈值的球员不包含在结果中。
 pub(super) fn preview_players(players: &[Player], ca_gain: u8) -> Vec<Player> {
     if ca_gain == 0 {
         return Vec::new();
     }
     let mut preview: Vec<Player> = players
         .iter()
-        .filter(|player| player.ca < player.ca_limit)
+        .filter(|player| {
+            u32::from(player.ca) + u32::from(ca_gain) <= u32::from(player.ca_limit)
+        })
         .cloned()
         .collect();
     sort_players(&mut preview);
