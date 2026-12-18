@@ -10,6 +10,12 @@ pub(super) fn read_bytes(fm: &FmProcess, addr: u64, len: usize) -> Result<Vec<u8
     fm.read_bytes(addr, len).map_err(anyhow::Error::msg)
 }
 
+/// 读取指定地址的 u8。
+pub(super) fn read_u8(fm: &FmProcess, addr: u64) -> Result<u8> {
+    let buf = read_bytes(fm, addr, 1)?;
+    Ok(buf[0])
+}
+
 /// 读取指定地址的 u16。
 pub(super) fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
     let buf = read_bytes(fm, addr, 2)?;

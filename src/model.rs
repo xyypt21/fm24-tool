@@ -13,6 +13,7 @@ pub(crate) struct Player {
     #[serde(skip)]
     pub(crate) addr: u64,
     pub(crate) name: String,
+    pub(crate) positions: String,
     pub(crate) ca: u16,
     pa: u16,
     /// 当前年龄对应的 CA 阈值，CA 提升不超过该值。
@@ -26,6 +27,7 @@ impl Player {
     pub(crate) fn new(
         addr: u64,
         name: String,
+        positions: String,
         ca: u16,
         pa: u16,
         age: f64,
@@ -44,6 +46,7 @@ impl Player {
         Ok(Self {
             addr,
             name,
+            positions,
             ca,
             pa,
             ca_limit,

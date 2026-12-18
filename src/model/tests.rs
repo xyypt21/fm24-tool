@@ -7,6 +7,7 @@ fn player(ca: u16, pa: u16, age: f64) -> Player {
     Player::new(
         0,
         "测试球员".to_string(),
+        "ST".to_string(),
         ca,
         pa,
         age,
@@ -87,12 +88,22 @@ fn custom_age_thresholds_are_used() {
         (20.0, 104), // 年龄上限及以上：阈值为当前 CA
     ];
     for (age, limit) in cases {
-        let current = Player::new(0, "测试球员".to_string(), 104, 150, age, &settings).unwrap();
+        let current =
+            Player::new(0, "测试球员".to_string(), "ST".to_string(), 104, 150, age, &settings)
+                .unwrap();
         assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
     }
 
-    let mut youngest =
-        Player::new(0, "测试球员".to_string(), 104, 150, 14.9, &settings).unwrap();
+    let mut youngest = Player::new(
+        0,
+        "测试球员".to_string(),
+        "ST".to_string(),
+        104,
+        150,
+        14.9,
+        &settings,
+    )
+    .unwrap();
     assert_eq!(youngest.raise_ca(settings.ca_gain), Some(105));
     assert_eq!(youngest.raise_ca(settings.ca_gain), None);
 }

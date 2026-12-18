@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 
 use super::date::{calendar_date, decimal_age};
-use super::memory::{lookup_schema_offset, read_bytes, read_pointer_vector, read_u16, read_u64};
+use super::memory::{lookup_schema_offset, read_bytes, read_pointer_vector, read_u16, read_u64, read_u8};
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{
@@ -15,6 +15,43 @@ use crate::offsets::{
 use crate::process::FmProcess;
 use crate::settings::Settings;
 use time::Date;
+
+/// 上游 schema 中的 15 个位置字段：字段键与显示缩写，顺序固定用于同熟悉度排序。
+const POSITION_FIELDS: [(&str, &str); 15] = [
+    ("pos_gk", "GK"),
+    ("pos_sw", "SW"),
+    ("pos_dl", "DL"),
+    ("pos_dc", "DC"),
+    ("pos_dr", "DR"),
+    ("pos_dm", "DM"),
+    ("pos_ml", "ML"),
+    ("pos_mc", "MC"),
+    ("pos_mr", "MR"),
+    ("pos_aml", "AML"),
+    ("pos_amc", "AMC"),
+    ("pos_amr", "AMR"),
+    ("pos_st", "ST"),
+    ("pos_wbl", "WBL"),
+    ("pos_wbr", "WBR"),
+];
+
+/// 读取球员各位置的熟悉度（1-20，1 表示无熟悉度），按熟悉度降序拼接位置缩写。
+fn read_positions(fm: &FmProcess, addr: u64) -> Result<String> {
+    let mut positions = Vec::new();
+    for (index, &(key, label)) in POSITION_FIELDS.iter().enumerate() {
+        let offset = lookup_schema_offset(fm, key)? as u64;
+        let familiarity = read_u8(fm, addr + offset)?;
+        if familiarity >= 2 {
+            positions.push((familiarity, index, label));
+        }
+    }
+    positions.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    Ok(positions
+        .iter()
+        .map(|&(_, _, label)| label)
+        .collect::<Vec<_>>()
+        .join("/"))
+}
 
 /// 按对象 vtable 判断球员类别，返回人员信息块偏移。
 ///
@@ -61,6 +98,7 @@ fn read_team_players(
         // 球员部分（CA/PA）不后移，直接从对象开头读取。
         let ca = read_u16(fm, addr + ca_offset)?;
         let pa = read_u16(fm, addr + pa_offset)?;
+        let positions = read_positions(fm, addr)?;
         let dob = raw
             .get(dob_offset..dob_offset + 4)
             .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少生日"))?;
@@ -73,7 +111,7 @@ fn read_team_players(
         .map_err(|e| anyhow!("球员 0x{addr:X} 生日无效：{e}"))?;
         let age =
             decimal_age(dob, today).map_err(|e| anyhow!("球员 0x{addr:X} 年龄计算失败：{e}"))?;
-        players.push(Player::new(addr, name, ca, pa, age, settings)?);
+        players.push(Player::new(addr, name, positions, ca, pa, age, settings)?);
     }
     Ok(players)
 }
