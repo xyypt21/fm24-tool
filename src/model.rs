@@ -2,6 +2,7 @@
 
 use anyhow::{Result, bail};
 use serde::Serialize;
+use time::Date;
 
 /// 球员姓名与能力值。
 #[derive(Serialize)]
@@ -56,6 +57,13 @@ impl Player {
         self.ca += 1;
         Some(self.ca)
     }
+}
+
+/// 一次成功读取的俱乐部状态：名称、球员及游戏日期。
+pub(crate) struct Club {
+    pub(crate) name: String,
+    pub(crate) players: Vec<Player>,
+    pub(crate) game_date: Date,
 }
 
 /// 按 CA 降序、PA 降序、姓名升序排序，作为界面统一展示顺序。

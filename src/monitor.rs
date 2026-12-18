@@ -1,37 +1,27 @@
 //! 后台监视线程：定期读取俱乐部状态，并在游戏月份推进时提升球员 CA。
 //!
-//! 网页只读取这里发布的快照，不直接访问游戏内存。
+//! 网页只读取这里发布的最新结果，不直接访问游戏内存。
 
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
 use anyhow::Result;
-use time::Date;
 
 use crate::Session;
-use crate::model::Player;
+use crate::model::Club;
 
 /// 后台轮询间隔：用于刷新页面数据，也用于及时发现月份推进。
 const INTERVAL: Duration = Duration::from_secs(10);
 
-/// 后台线程发布的最新状态；读取失败时保留上一次成功的数据。
-#[derive(Default)]
-pub(crate) struct Snapshot {
-    pub(crate) club: String,
-    pub(crate) players: Vec<Player>,
-    pub(crate) game_date: Option<Date>,
-    pub(crate) error: Option<String>,
-}
+/// 后台线程与网页共享的最新读取结果；首次读取完成前是提示信息。
+pub(crate) type Shared = Arc<Mutex<Result<Club, String>>>;
 
-/// 后台线程与网页共享的快照。
-pub(crate) type Shared = Arc<Mutex<Snapshot>>;
-
-/// 启动后台监视线程，返回共享快照。
+/// 启动后台监视线程，返回共享的读取结果。
 pub(crate) fn start() -> Shared {
-    let shared = Shared::default();
-    let snapshot = Arc::clone(&shared);
-    thread::spawn(move || run(snapshot));
+    let shared = Arc::new(Mutex::new(Err("正在读取…".to_string())));
+    let state = Arc::clone(&shared);
+    thread::spawn(move || run(state));
     shared
 }
 
@@ -46,7 +36,7 @@ fn run(shared: Shared) {
 
 /// 执行一次检查：复用会话读取状态，月份推进时提升 CA；任何失败都丢弃会话，
 /// 下轮重新附加。
-fn step(session: &mut Option<Session>) -> Result<(String, Vec<Player>, Date)> {
+fn step(session: &mut Option<Session>) -> Result<Club> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
@@ -60,22 +50,17 @@ fn step(session: &mut Option<Session>) -> Result<(String, Vec<Player>, Date)> {
     result
 }
 
-/// 写入一次检查的结果；失败时保留旧数据，只在错误内容变化时记录日志。
-fn publish(shared: &Shared, result: Result<(String, Vec<Player>, Date)>) {
-    let mut snapshot = shared.lock().expect("快照锁不会中毒");
+/// 写入一次检查的结果；读取失败时替换为错误信息，只在错误内容变化时记录日志。
+fn publish(shared: &Shared, result: Result<Club>) {
+    let mut state = shared.lock().expect("结果锁不会中毒");
     match result {
-        Ok((club, players, game_date)) => {
-            snapshot.club = club;
-            snapshot.players = players;
-            snapshot.game_date = Some(game_date);
-            snapshot.error = None;
-        }
+        Ok(club) => *state = Ok(club),
         Err(error) => {
             let message = format!("{error:#}");
-            if snapshot.error.as_deref() != Some(message.as_str()) {
+            if state.as_ref().err() != Some(&message) {
                 log::warn!("读取俱乐部失败：{message}");
             }
-            snapshot.error = Some(message);
+            *state = Err(message);
         }
     }
 }

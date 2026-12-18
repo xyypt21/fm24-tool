@@ -39,23 +39,25 @@ fn format_date(date: Date) -> String {
     )
 }
 
-/// 将后台快照编码为接口 JSON。
+/// 将后台最新读取结果编码为接口 JSON。
 fn state_json(shared: &Shared) -> String {
-    let snapshot = shared.lock().expect("快照锁不会中毒");
-    // 首次读取完成前没有任何结果，提示正在读取。
-    let error = snapshot.error.clone().or_else(|| {
-        snapshot
-            .game_date
-            .is_none()
-            .then(|| "正在读取…".to_string())
-    });
-    serde_json::json!({
-        "ok": error.is_none(),
-        "club": &snapshot.club,
-        "game_date": snapshot.game_date.map(format_date).unwrap_or_default(),
-        "players": &snapshot.players,
-        "error": error,
-    })
+    let state = shared.lock().expect("结果锁不会中毒");
+    match &*state {
+        Ok(club) => serde_json::json!({
+            "ok": true,
+            "club": &club.name,
+            "game_date": format_date(club.game_date),
+            "players": &club.players,
+            "error": null,
+        }),
+        Err(error) => serde_json::json!({
+            "ok": false,
+            "club": "",
+            "game_date": "",
+            "players": [],
+            "error": error,
+        }),
+    }
     .to_string()
 }
 
