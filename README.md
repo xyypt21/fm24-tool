@@ -34,7 +34,7 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `ClubState`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/club` 返回最新结果，读取失败时返回错误信息，`assets/index.html` 轮询渲染。
+核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/club` 返回最新结果，读取失败时返回错误信息，`assets/index.html` 轮询渲染。
 
 ## 建议阅读顺序
 

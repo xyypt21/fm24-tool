@@ -11,7 +11,7 @@ use log::{info, warn};
 use time::Date;
 
 use crate::game_version::GameVersion;
-use crate::model::ClubState;
+use crate::model::Snapshot;
 use crate::process::FmProcess;
 
 /// 与运行中 `fm.exe` 的复用会话：成功读取当前存档状态后创建，复用已附加的
@@ -54,7 +54,7 @@ impl Session {
     ///
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
-    pub(crate) fn advance_month(&mut self) -> Result<ClubState> {
+    pub(crate) fn advance_month(&mut self) -> Result<Snapshot> {
         let today = self
             .fm
             .game_date()
@@ -70,7 +70,7 @@ impl Session {
             );
             self.last_save = save;
             self.last_game_date = game_date;
-            return Ok(ClubState {
+            return Ok(Snapshot {
                 name,
                 players,
                 game_date,
@@ -78,7 +78,7 @@ impl Session {
         }
 
         growth::raise_ca_on_new_month(&self.fm, &mut players, game_date, &mut self.last_game_date)?;
-        Ok(ClubState {
+        Ok(Snapshot {
             name,
             players,
             game_date,
