@@ -25,7 +25,7 @@ pub(crate) fn start() -> Shared {
     thread::spawn(move || {
         let mut session = None;
         loop {
-            let max_age = settings::load_max_age();
+            let max_age = settings::read_settings().max_age;
             publish(&worker, refresh_session(&mut session, max_age));
             thread::sleep(INTERVAL);
         }

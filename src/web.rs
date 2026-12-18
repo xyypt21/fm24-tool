@@ -4,12 +4,11 @@
 
 use anyhow::{Result, anyhow};
 use log::info;
-use serde::Deserialize;
 use time::Date;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
 use crate::monitor::{self, Shared};
-use crate::settings;
+use crate::settings::{self, Settings};
 
 /// 主页模板。
 const INDEX_HTML: &str = include_str!("../assets/index.html");
@@ -32,12 +31,6 @@ pub fn serve() -> Result<()> {
         handle_request(request, &shared);
     }
     Ok(())
-}
-
-/// 设置接口请求体。
-#[derive(Deserialize)]
-struct SettingsRequest {
-    max_age: u8,
 }
 
 /// 把游戏日期格式化为 `YYYY-MM-DD`。
@@ -78,16 +71,16 @@ fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) 
     if let Err(error) = request.as_reader().read_to_string(&mut body) {
         return format_error_json(StatusCode(400), format!("读取请求失败：{error}"));
     }
-    let input = match serde_json::from_str::<SettingsRequest>(&body) {
+    let input = match serde_json::from_str::<Settings>(&body) {
         Ok(input) => input,
         Err(error) => {
             return format_error_json(StatusCode(400), format!("请求格式无效：{error}"));
         }
     };
-    let max_age = settings::save_max_age(input.max_age);
+    let saved = settings::write_settings(input);
     (
         StatusCode(200),
-        serde_json::json!({ "ok": true, "max_age": max_age }).to_string(),
+        serde_json::json!({ "ok": true, "max_age": saved.max_age }).to_string(),
     )
 }
 
@@ -133,7 +126,7 @@ fn handle_request(mut request: tiny_http::Request, shared: &Shared) {
         "/api/settings" if request.method() == &Method::Get => (
             StatusCode(200),
             "application/json; charset=utf-8",
-            serde_json::json!({ "max_age": settings::load_max_age() }).to_string(),
+            serde_json::json!({ "max_age": settings::read_settings().max_age }).to_string(),
         ),
         "/api/settings" if request.method() == &Method::Post => {
             let (status, body) = save_settings_json(&mut request);

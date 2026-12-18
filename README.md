@@ -22,7 +22,7 @@ fm24-tool/
 │   │   └── tests.rs        # 球员 CA 增长年龄限制与 PA 上限的单元测试
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
 │   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
-│   ├── settings.rs         # 用户设置：CA 增长年龄上限的读写，保存在 %APPDATA%\fm24-tool\settings.json，失败时用默认值重新生成
+│   ├── settings.rs         # 用户设置：Settings 结构与 read_settings / write_settings，保存在 %APPDATA%\fm24-tool\settings.json，失败时用默认值重新生成
 │   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份与读档检查
 │   ├── game/
 │   │   ├── date.rs         # 游戏内日期计算：日历换算、月份推进判断、年龄计算
@@ -52,7 +52,7 @@ fm24-tool/
 8. **`src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
 9. **`src/game/growth.rs`**：月份推进时如何按年龄上限提升 CA、回读校验并记录日志（年龄判定在 `model.rs`）。
 10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、每轮从设置文件读取年龄上限、提升 CA 并发布结果。
-11. **`src/settings.rs`**：年龄上限如何从 `%APPDATA%\fm24-tool\settings.json` 加载、校验并保存（文件是前后端唯一交接点）。
+11. **`src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、失败时重置默认值（文件是前后端唯一交接点）。
 12. **`src/web.rs`**：只读快照接口如何编码 JSON 返回，以及设置接口如何读写年龄上限设置文件。
 13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、渲染合并后的球员表格，并在年龄上限修改后自动保存。
 14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。

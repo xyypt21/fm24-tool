@@ -1,4 +1,4 @@
-//! 用户设置：CA 增长的年龄上限，保存在 `%APPDATA%\fm24-tool\settings.json`。
+//! 用户设置：保存在 `%APPDATA%\fm24-tool\settings.json`。
 
 use std::fs;
 use std::path::PathBuf;
@@ -6,59 +6,62 @@ use std::path::PathBuf;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
-/// 默认年龄上限：低于该年龄（不含）才提升 CA。
-const DEFAULT_MAX_AGE: u8 = 24;
-/// 允许设置的年龄上限范围。
-const MIN_MAX_AGE: u8 = 10;
-const MAX_MAX_AGE: u8 = 60;
-
+/// 用户设置；以后增加设置项时直接加字段，旧文件缺失的字段读取时使用默认值。
 #[derive(Serialize, Deserialize)]
-struct Settings {
-    max_age: u8,
+#[serde(default)]
+pub(crate) struct Settings {
+    /// CA 增长年龄上限：低于该年龄（不含）才提升。
+    pub(crate) max_age: u8,
 }
 
-/// 读取年龄上限；读取失败或值无效时用默认值重新生成设置文件并返回默认值。
-pub(crate) fn load_max_age() -> u8 {
+impl Default for Settings {
+    fn default() -> Self {
+        Self { max_age: 24 }
+    }
+}
+
+impl Settings {
+    /// 设置值是否有效。
+    fn is_valid(&self) -> bool {
+        (10..=60).contains(&self.max_age)
+    }
+}
+
+/// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并返回默认设置。
+pub(crate) fn read_settings() -> Settings {
     let stored = fs::read_to_string(find_settings_path())
         .ok()
         .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
-        .map(|settings| settings.max_age)
-        .filter(|max_age| (MIN_MAX_AGE..=MAX_MAX_AGE).contains(max_age));
-    stored.unwrap_or_else(|| {
-        reset_settings();
-        DEFAULT_MAX_AGE
-    })
+        .filter(Settings::is_valid);
+    match stored {
+        Some(settings) => settings,
+        None => write_settings(Settings::default()),
+    }
 }
 
-/// 保存年龄上限；值无效或写入失败时用默认值重新生成设置文件并返回默认值。
-pub(crate) fn save_max_age(max_age: u8) -> u8 {
-    if (MIN_MAX_AGE..=MAX_MAX_AGE).contains(&max_age) {
-        match write_settings(max_age) {
-            Ok(()) => return max_age,
+/// 保存设置；值无效或写入失败时用默认值重新生成并返回实际生效的设置。
+pub(crate) fn write_settings(mut settings: Settings) -> Settings {
+    if !settings.is_valid() {
+        settings = Settings::default();
+    }
+    for _ in 0..=1 {
+        let path = find_settings_path();
+        let result: Result<()> = (|| {
+            fs::create_dir_all(path.parent().expect("设置文件一定有父目录"))?;
+            let temp = path.with_extension("tmp");
+            fs::write(&temp, serde_json::to_string(&settings)?)?;
+            fs::rename(temp, path)?;
+            Ok(())
+        })();
+        match result {
+            Ok(()) => return settings,
             Err(error) => {
-                log::warn!("保存设置失败：{error:#}，重置为默认年龄上限 {DEFAULT_MAX_AGE}");
+                log::warn!("写入设置失败：{error:#}");
+                settings = Settings::default();
             }
         }
     }
-    reset_settings();
-    DEFAULT_MAX_AGE
-}
-
-/// 用默认值重新生成设置文件。
-fn reset_settings() {
-    if let Err(error) = write_settings(DEFAULT_MAX_AGE) {
-        log::warn!("重新生成设置文件失败：{error:#}");
-    }
-}
-
-/// 写入设置文件；先写临时文件再重命名，避免读到写了一半的内容。
-fn write_settings(max_age: u8) -> Result<()> {
-    let path = find_settings_path();
-    fs::create_dir_all(path.parent().expect("设置文件一定有父目录"))?;
-    let temp = path.with_extension("tmp");
-    fs::write(&temp, serde_json::to_string(&Settings { max_age })?)?;
-    fs::rename(temp, path)?;
-    Ok(())
+    settings
 }
 
 /// 返回 `%APPDATA%\fm24-tool\settings.json` 路径。
