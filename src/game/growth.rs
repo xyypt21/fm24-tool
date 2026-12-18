@@ -5,8 +5,7 @@ use log::info;
 use time::Date;
 
 use super::date::month_advanced;
-use super::memory::read_u16;
-use super::schema_offset;
+use super::memory::{read_u16, schema_offset};
 use crate::model::{Player, sort_players};
 use crate::process::FmProcess;
 

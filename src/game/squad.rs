@@ -5,8 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 
 use super::date::{calendar_date, decimal_age};
-use super::memory::{read_bytes, read_pointer_vector, read_u16, read_u64};
-use super::schema_offset;
+use super::memory::{read_bytes, read_pointer_vector, read_u16, read_u64, schema_offset};
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{

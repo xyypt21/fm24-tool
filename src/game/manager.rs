@@ -2,8 +2,8 @@
 
 use anyhow::{Result, anyhow};
 
-use super::memory::{read_pointer_vector, read_u64};
-use super::{schema_offset, squad};
+use super::memory::{read_pointer_vector, read_u64, schema_offset};
+use super::squad;
 use crate::fields::resolve_sub_ptr;
 use crate::model::Player;
 use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END};
