@@ -2,7 +2,7 @@
 
 use anyhow::{Result, anyhow};
 
-use super::memory::{read_pointer_vector, read_u64, schema_offset};
+use super::memory::{lookup_schema_offset, read_pointer_vector, read_u64};
 use super::squad;
 use crate::fields::resolve_sub_ptr;
 use crate::model::Player;
@@ -46,7 +46,7 @@ pub(crate) fn read_controlled_club(fm: &FmProcess, today: Date) -> Result<(Strin
     let club = resolve_sub_ptr(fm, manager_base, "club", subs)
         .ok_or_else(|| anyhow!("无法解析人类主教练的 club"))?;
 
-    let name_offset = schema_offset(fm, "c_full_name")? as u64;
+    let name_offset = lookup_schema_offset(fm, "c_full_name")? as u64;
     let name_ptr = read_u64(fm, club + name_offset)?;
     let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
     let players = squad::read_club_players(fm, club, today)?;

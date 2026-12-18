@@ -21,8 +21,8 @@ pub(super) fn read_u64(fm: &FmProcess, addr: u64) -> Result<u64> {
     fm.read_u64(addr).map_err(anyhow::Error::msg)
 }
 
-/// 从上游 schema 读取字段偏移；字段未映射时报错。
-pub(super) fn schema_offset(fm: &FmProcess, field: &str) -> Result<usize> {
+/// 从上游 schema 查找字段偏移；字段未映射时报错。
+pub(super) fn lookup_schema_offset(fm: &FmProcess, field: &str) -> Result<usize> {
     fm.schemas()
         .offset_of(field)
         .ok_or_else(|| anyhow!("{field} 未映射"))

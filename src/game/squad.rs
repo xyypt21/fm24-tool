@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 
 use super::date::{calendar_date, decimal_age};
-use super::memory::{read_bytes, read_pointer_vector, read_u16, read_u64, schema_offset};
+use super::memory::{lookup_schema_offset, read_bytes, read_pointer_vector, read_u16, read_u64};
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{
@@ -21,7 +21,7 @@ use time::Date;
 /// （`ACTUAL_PLAYER_AND_NON_PLAYER`）在球员部分之后多出职员数据，人员信息块
 /// 整体后移，偏移量见 `PLAYER_COACH_SHIFT`。虚拟球员（`VIRTUAL_PLAYER`）是无真实数据的占位
 /// 对象，返回 `None` 表示跳过；其余未知类别报错。
-fn person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
+fn read_person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
     let vtable = read_u64(fm, addr)?;
     let is = |rva: u64| fm.gp_base.checked_add(rva) == Some(vtable);
     if is(PLAYER_VTABLE) {
@@ -39,12 +39,12 @@ fn person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
 fn read_team_players(fm: &FmProcess, team: u64, today: Date) -> Result<Vec<Player>> {
     let addresses = read_pointer_vector(fm, team, PLAYERS_BEGIN, PLAYERS_END, "球队球员")?;
 
-    let ca_offset = schema_offset(fm, "p_ca")? as u64;
-    let pa_offset = schema_offset(fm, "p_pa")? as u64;
-    let dob_offset = schema_offset(fm, "p_dob")?;
+    let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
+    let pa_offset = lookup_schema_offset(fm, "p_pa")? as u64;
+    let dob_offset = lookup_schema_offset(fm, "p_dob")?;
     let mut players = Vec::with_capacity(addresses.len());
     for addr in addresses {
-        let Some(shift) = person_shift(fm, addr)? else {
+        let Some(shift) = read_person_shift(fm, addr)? else {
             continue;
         };
         // 人员信息块整体后移的类别直接从后移后的地址读取，字段仍按 schema 偏移解析。

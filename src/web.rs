@@ -40,7 +40,7 @@ fn format_date(date: Date) -> String {
 }
 
 /// 将后台最新读取结果编码为接口 JSON。
-fn state_json(shared: &Shared) -> String {
+fn format_state_json(shared: &Shared) -> String {
     let state = shared.lock().expect("结果锁不会中毒");
     match &*state {
         Ok(club) => serde_json::json!({
@@ -80,7 +80,7 @@ fn handle_request(request: tiny_http::Request, shared: &Shared) {
         "/api/snapshot" if request.method() == &Method::Get => (
             StatusCode(200),
             "application/json; charset=utf-8",
-            state_json(shared),
+            format_state_json(shared),
         ),
         "/api/snapshot" => (
             StatusCode(405),

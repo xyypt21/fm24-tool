@@ -5,7 +5,7 @@ use log::info;
 use time::Date;
 
 use super::date::month_advanced;
-use super::memory::{read_u16, schema_offset};
+use super::memory::{lookup_schema_offset, read_u16};
 use crate::model::{Player, sort_players};
 use crate::process::FmProcess;
 
@@ -26,7 +26,7 @@ pub(super) fn raise_ca_on_new_month(
         return Ok(());
     }
 
-    let ca_offset = schema_offset(fm, "p_ca")? as u64;
+    let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
     let raised = raise_players_ca(fm, players, ca_offset)?;
     info!(
         "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA",
