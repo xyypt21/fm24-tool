@@ -49,7 +49,7 @@ impl Session {
     }
 
     /// 只读获取当前状态：俱乐部全名、全部球员及游戏日期。
-    pub(crate) fn read_state(&self) -> Result<(String, Vec<Player>, Date)> {
+    fn read_state(&self) -> Result<(String, Vec<Player>, Date)> {
         let today = self
             .fm
             .game_date()
