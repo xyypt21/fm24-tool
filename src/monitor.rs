@@ -38,7 +38,7 @@ fn step(session: &mut Option<Session>) -> Result<Snapshot> {
         Some(active) => active,
         None => session.insert(Session::attach()?),
     };
-    let result = active.advance_month();
+    let result = active.refresh();
     if result.is_err() {
         *session = None;
     }

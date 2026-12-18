@@ -1,4 +1,4 @@
-//! 本地网页 GUI：提供主页和只读的 `/api/club` 状态接口。
+//! 本地网页 GUI：提供主页和只读的 `/api/snapshot` 状态接口。
 //!
 //! 后台监视线程负责读取俱乐部与提升 CA，网页只轮询并显示结果。
 
@@ -77,12 +77,12 @@ fn handle_request(request: tiny_http::Request, shared: &Shared) {
             "text/html; charset=utf-8",
             INDEX_HTML.to_string(),
         ),
-        "/api/club" if request.method() == &Method::Get => (
+        "/api/snapshot" if request.method() == &Method::Get => (
             StatusCode(200),
             "application/json; charset=utf-8",
             state_json(shared),
         ),
-        "/api/club" => (
+        "/api/snapshot" => (
             StatusCode(405),
             "text/plain; charset=utf-8",
             "Method Not Allowed".to_string(),

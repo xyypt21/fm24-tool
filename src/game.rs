@@ -49,12 +49,12 @@ impl Session {
         })
     }
 
-    /// 检查游戏月份，推进 1 个月时提升所控俱乐部球员的 CA（不超过 PA），
-    /// 并返回最新的俱乐部名称、球员及游戏日期。
+    /// 刷新状态：读取游戏日期与所控俱乐部球员；若月份推进 1 个月则提升
+    /// 球员的 CA（不超过 PA），并返回最新快照。
     ///
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
-    pub(crate) fn advance_month(&mut self) -> Result<Snapshot> {
+    pub(crate) fn refresh(&mut self) -> Result<Snapshot> {
         let today = self
             .fm
             .game_date()

@@ -28,13 +28,13 @@ fm24-tool/
 │   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
 │   │   ├── memory.rs       # 游戏内存读取：基础类型、指针数组、schema 偏移与读档次数（主教练/球队/球员共用）
 │   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），重复球员报错
-│   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，GET /api/club 返回后台发布的最新结果（只读）
+│   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，GET /api/snapshot 返回后台发布的最新快照（只读）
 │   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
 └── upstream/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/club` 返回最新结果，读取失败时返回错误信息，`assets/index.html` 轮询渲染。
+核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/snapshot` 返回最新结果，读取失败时返回错误信息，`assets/index.html` 轮询渲染。
 
 ## 建议阅读顺序
 
@@ -49,7 +49,7 @@ fm24-tool/
 9. **`src/game/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
 10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布结果。
 11. **`src/web.rs`**：只读 HTTP 接口如何把最新读取结果编码为 JSON 返回。
-12. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
+12. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot` 并渲染合并后的球员表格。
 13. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
 14. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
 15. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
@@ -68,7 +68,7 @@ cargo run
 启动后会自动打开 `http://127.0.0.1:8080`；也可直接访问：
 
 - `GET /`：网页界面
-- `GET /api/club`：返回后台线程发布的最新结果（俱乐部、游戏日期与球员 JSON），不修改游戏内存
+- `GET /api/snapshot`：返回后台线程发布的最新快照（俱乐部、游戏日期与球员 JSON），不修改游戏内存
 
 后台线程每 10 秒检查一次，网页关闭后仍会继续检测月份并提升 CA。
 
