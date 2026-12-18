@@ -50,11 +50,12 @@ impl Session {
         })
     }
 
-    /// 刷新状态：读取游戏日期与所控俱乐部球员；若月份推进 1 个月则按年龄阈值
-    /// 提升球员 CA（每次提升 `ca_gain`，不超过各自阈值），并返回最新快照。
+    /// 刷新状态：读取游戏日期与所控俱乐部球员；每轮计算下月 CA 提升预览并放入快照，
+    /// 只有月份推进 1 个月时才按年龄阈值提升球员 CA（每次提升 `ca_gain`，
+    /// 不超过各自阈值）并写回游戏内存。
     ///
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
-    /// 本次不提升 CA，等新档进入下一个月才提升。
+    /// 本次不提升 CA，等新档进入下一个月才提升；快照仍显示预览值。
     pub(crate) fn refresh(&mut self, settings: &Settings) -> Result<Snapshot> {
         let today = self
             .fm
@@ -62,6 +63,7 @@ impl Session {
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
         let (name, mut players) = manager::read_controlled_club(&self.fm, game_date, settings)?;
+        let preview = growth::preview_players(&players, settings.ca_gain);
 
         let save = memory::read_save_mark(&self.fm)?;
         if save != self.last_save {
@@ -73,12 +75,12 @@ impl Session {
             self.last_game_date = game_date;
             return Ok(Snapshot {
                 name,
-                players,
+                players: preview,
                 game_date,
             });
         }
 
-        growth::raise_ca_on_new_month(
+        let advanced = growth::raise_ca_on_new_month(
             &self.fm,
             &mut players,
             game_date,
@@ -87,7 +89,7 @@ impl Session {
         )?;
         Ok(Snapshot {
             name,
-            players,
+            players: if advanced { players } else { preview },
             game_date,
         })
     }

@@ -7,7 +7,7 @@ use time::Date;
 use crate::settings::Settings;
 
 /// 球员姓名与能力值。
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub(crate) struct Player {
     /// 仅用于内部去重，不输出到接口。
     #[serde(skip)]
