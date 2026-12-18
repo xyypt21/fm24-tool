@@ -48,17 +48,6 @@ impl Session {
         self.fm.read_u8(self.fm.gp_base).is_ok()
     }
 
-    /// 只读获取当前状态：俱乐部全名、全部球员及游戏日期。
-    fn read_state(&self) -> Result<(String, Vec<Player>, Date)> {
-        let today = self
-            .fm
-            .game_date()
-            .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
-        let game_date = month::calendar_date(today)?;
-        let (name, players) = manager::read_controlled_club(&self.fm, today)?;
-        Ok((name, players, game_date))
-    }
-
     /// 检查游戏月份，推进 1 个月时提升所控俱乐部球员的 CA（不超过 PA），
     /// 并返回最新的俱乐部名称、球员及游戏日期。
     ///
@@ -75,7 +64,12 @@ impl Session {
             }
             self.last_save = Some(current);
         }
-        let (name, mut players, game_date) = self.read_state()?;
+        let today = self
+            .fm
+            .game_date()
+            .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
+        let game_date = month::calendar_date(today)?;
+        let (name, mut players) = manager::read_controlled_club(&self.fm, today)?;
         growth::raise_ca_on_new_month(&self.fm, &mut players, game_date, &mut self.last_game_date)?;
         Ok((name, players, game_date))
     }
