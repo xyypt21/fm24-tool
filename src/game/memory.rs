@@ -1,6 +1,6 @@
 //! 游戏内存基础读写：统一的错误转换与整数解码。
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 
 use crate::process::FmProcess;
 
