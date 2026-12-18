@@ -62,7 +62,8 @@ impl Session {
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
-        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date, settings)?;
+        let (name, players) = manager::read_controlled_club(&self.fm, game_date, settings)?;
+        let total_players = players.len();
         let preview = growth::preview_players(&players, settings.ca_gain);
 
         let save = memory::read_save_mark(&self.fm)?;
@@ -76,13 +77,14 @@ impl Session {
             return Ok(Snapshot {
                 name,
                 players: preview,
+                total_players,
                 game_date,
             });
         }
 
         growth::raise_ca_on_new_month(
             &self.fm,
-            &mut players,
+            &preview,
             game_date,
             &mut self.last_game_date,
             settings.ca_gain,
@@ -90,6 +92,7 @@ impl Session {
         Ok(Snapshot {
             name,
             players: preview,
+            total_players,
             game_date,
         })
     }

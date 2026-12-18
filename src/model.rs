@@ -13,7 +13,7 @@ pub(crate) struct Player {
     #[serde(skip)]
     pub(crate) addr: u64,
     pub(crate) name: String,
-    ca: u16,
+    pub(crate) ca: u16,
     pa: u16,
     /// 当前年龄对应的 CA 阈值，CA 提升不超过该值。
     pub(crate) ca_limit: u16,
@@ -64,10 +64,11 @@ impl Player {
     }
 }
 
-/// 所控俱乐部某一时刻的状态快照：名称、可提升球员（含预览 CA）及当前游戏日期。
+/// 所控俱乐部某一时刻的状态快照：名称、可提升球员（含预览 CA）、全部球员总数及当前游戏日期。
 pub(crate) struct Snapshot {
     pub(crate) name: String,
     pub(crate) players: Vec<Player>,
+    pub(crate) total_players: usize,
     pub(crate) game_date: Date,
 }
 

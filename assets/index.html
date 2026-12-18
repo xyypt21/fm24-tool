@@ -84,9 +84,10 @@
         errorEl.textContent = '';
         gameDate = data.game_date || '';
         const count = renderPlayers(data.players || []);
+        const total = data.total_players ?? 0;
         const parts = [];
         if (gameDate) parts.push('游戏日期 ' + gameDate);
-        parts.push(`可提升 ${count} 名球员`);
+        parts.push(`可提升 ${count} / 共 ${total} 名球员`);
         parts.push('上次更新 ' + new Date().toLocaleTimeString());
         summaryEl.textContent = parts.join(' · ');
       } else {
