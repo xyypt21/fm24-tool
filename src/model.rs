@@ -59,8 +59,10 @@ impl Player {
     }
 }
 
-/// 一次成功读取的俱乐部状态：名称、球员及游戏日期。
-pub(crate) struct Club {
+/// 所控俱乐部的一次读取结果：名称、全部球员及当前游戏日期。
+///
+/// 日期用于界面展示，不参与月份推进判断（推进判断由 `Session` 内部记录）。
+pub(crate) struct ClubState {
     pub(crate) name: String,
     pub(crate) players: Vec<Player>,
     pub(crate) game_date: Date,
