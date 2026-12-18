@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
 
-use super::age::decimal_age;
+use super::date::decimal_age;
 use super::pointer::read_pointer_vector;
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};

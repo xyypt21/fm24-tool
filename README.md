@@ -21,14 +21,11 @@ fm24-tool/
 │   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等），以及 schema 字段偏移查询
 │   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份与读档检查
 │   ├── game/
-│   │   ├── age.rs          # 年龄计算：年内天数差 / 366，向下截断到一位小数
-│   │   ├── age/
-│   │   │   └── tests.rs    # 年龄计算的单元测试
+│   │   ├── date.rs         # 游戏内日期计算：日历换算、月份推进判断、年龄计算
+│   │   ├── date/
+│   │   │   └── tests.rs    # 日期换算、月份推进与年龄计算的单元测试
 │   │   ├── growth.rs       # 月份推进时提升 CA：写内存、回读校验、日志、排序
 │   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
-│   │   ├── month.rs        # 游戏日期换算与月份推进判断
-│   │   ├── month/
-│   │   │   └── tests.rs    # 月份推进检测的单元测试
 │   │   ├── pointer.rs      # 指针数组读取（主教练/球队/球员共用）
 │   │   ├── reload.rs       # 读档检测：读取读档次数
 │   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），重复球员报错
@@ -38,7 +35,7 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取快照、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/age.rs` 按游戏内日期计算年龄；`game/month.rs` 判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game/reload.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Player` 结构存入共享快照，`web.rs` 的 `GET /api/club` 返回快照，`assets/index.html` 轮询渲染。
+核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取快照、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game/reload.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Player` 结构存入共享快照，`web.rs` 的 `GET /api/club` 返回快照，`assets/index.html` 轮询渲染。
 
 ## 建议阅读顺序
 
@@ -48,15 +45,14 @@ fm24-tool/
 4. **`src/model.rs`**：看 `Player` 的输出结构。
 5. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
 6. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
-7. **`src/game/age.rs`**：年龄如何由生日与游戏内日期计算。
-8. **`src/game/month.rs`**：游戏日期换算及月份推进判断（只能逐月推进，异常变化报错）。
-9. **`src/game/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
-10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布快照。
-11. **`src/web.rs`**：只读 HTTP 接口如何把快照编码为 JSON 返回。
-12. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
-13. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
-14. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
-15. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
+7. **`src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
+8. **`src/game/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
+9. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布快照。
+10. **`src/web.rs`**：只读 HTTP 接口如何把快照编码为 JSON 返回。
+11. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
+12. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
+13. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
+14. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
 
 ## 日志
 

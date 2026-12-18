@@ -1,9 +1,8 @@
 //! FM24 读取流程：附加进程 -> 主教练所控制的俱乐部。
 
-mod age;
+mod date;
 mod growth;
 mod manager;
-mod month;
 mod pointer;
 mod reload;
 mod squad;
@@ -42,7 +41,7 @@ impl Session {
             ));
         }
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
-        let last_game_date = month::calendar_date(today)?;
+        let last_game_date = date::calendar_date(today)?;
         let last_save = reload::read_save_mark(&fm)?;
         Ok(Self {
             fm,
@@ -61,7 +60,7 @@ impl Session {
             .fm
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
-        let game_date = month::calendar_date(today)?;
+        let game_date = date::calendar_date(today)?;
         let (name, mut players) = manager::read_controlled_club(&self.fm, today)?;
 
         let save = reload::read_save_mark(&self.fm)?;
