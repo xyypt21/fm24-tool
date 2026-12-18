@@ -3,10 +3,10 @@
 use anyhow::{Result, anyhow};
 
 use super::memory::{read_pointer_vector, read_u64};
-use super::squad;
+use super::{schema_offset, squad};
 use crate::fields::resolve_sub_ptr;
 use crate::model::Player;
-use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END, schema_offset};
+use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END};
 use crate::process::FmProcess;
 use time::Date;
 

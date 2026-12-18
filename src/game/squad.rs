@@ -6,11 +6,12 @@ use anyhow::{Result, anyhow, bail};
 
 use super::date::{calendar_date, decimal_age};
 use super::memory::{read_bytes, read_pointer_vector, read_u16, read_u64};
+use super::schema_offset;
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{
     LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
-    PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE, schema_offset,
+    PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE,
 };
 use crate::process::FmProcess;
 use time::Date;

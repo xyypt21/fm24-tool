@@ -6,8 +6,8 @@ use time::Date;
 
 use super::date::month_advanced;
 use super::memory::read_u16;
+use super::schema_offset;
 use crate::model::{Player, sort_players};
-use crate::offsets::schema_offset;
 use crate::process::FmProcess;
 
 /// 游戏月份推进 1 个月时，将俱乐部全部球员的 CA 提升 1（不超过 PA）。

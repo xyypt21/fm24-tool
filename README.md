@@ -18,8 +18,8 @@ fm24-tool/
 │   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
 │   ├── model.rs            # 数据结构：Player，以及界面统一的 CA 降序、PA 降序、姓名升序排序
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布快照
-│   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等），以及 schema 字段偏移查询
-│   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份与读档检查
+│   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
+│   ├── game.rs             # 游戏编排：会话复用、状态读取、读档次数与 schema 偏移辅助，协调月份与读档检查
 │   ├── game/
 │   │   ├── date.rs         # 游戏内日期计算：日历换算、月份推进判断、年龄计算
 │   │   ├── date/
@@ -27,7 +27,7 @@ fm24-tool/
 │   │   ├── growth.rs       # 月份推进时提升 CA：写内存、回读校验、日志、排序
 │   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
 │   │   ├── memory.rs       # 游戏内存基础读写与指针数组解析（主教练/球队/球员共用）
-│   │   ├── reload.rs       # 读档检测：读取读档次数
+
 │   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），重复球员报错
 │   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，GET /api/club 返回后台发布的快照（只读）
 │   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
@@ -35,7 +35,7 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取快照、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game/reload.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Player` 结构存入共享快照，`web.rs` 的 `GET /api/club` 返回快照，`assets/index.html` 轮询渲染。
+核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取快照、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Player` 结构存入共享快照，`web.rs` 的 `GET /api/club` 返回快照，`assets/index.html` 轮询渲染。
 
 ## 建议阅读顺序
 
