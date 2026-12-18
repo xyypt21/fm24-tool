@@ -27,7 +27,6 @@ fm24-tool/
 │   │   ├── growth.rs       # 月份推进时提升 CA：写内存、回读校验、日志、排序
 │   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
 │   │   ├── memory.rs       # 游戏内存读取：基础类型、指针数组、schema 偏移与读档次数（主教练/球队/球员共用）
-
 │   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），重复球员报错
 │   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，GET /api/club 返回后台发布的快照（只读）
 │   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
@@ -43,16 +42,18 @@ fm24-tool/
 2. **`src/offsets.rs`**：了解上游未覆盖、由本项目补充的内存偏移及含义；上游已定义的偏移见 `upstream/fm-editor/src/fields/fm24/`。
 3. **`src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
 4. **`src/model.rs`**：看 `Player` 的输出结构。
-5. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
-6. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
-7. **`src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
-8. **`src/game/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
-9. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布快照。
-10. **`src/web.rs`**：只读 HTTP 接口如何把快照编码为 JSON 返回。
-11. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
-12. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
-13. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
-14. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
+5. **`src/game/memory.rs`**：游戏内存的基础读写、指针数组、schema 字段偏移和读档次数读取。
+6. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
+7. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
+8. **`src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
+9. **`src/game/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
+10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布快照。
+11. **`src/web.rs`**：只读 HTTP 接口如何把快照编码为 JSON 返回。
+12. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
+13. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
+14. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
+15. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
+16. **`src/game/date/tests.rs`**（可选）：需要验证或修改日期逻辑时，配合 `date.rs` 阅读对应测试。
 
 ## 日志
 
