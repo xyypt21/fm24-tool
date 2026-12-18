@@ -12,18 +12,23 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Settings {
     /// CA 增长年龄上限：低于该年龄（不含）才提升。
     pub(crate) max_age: u8,
+    /// 每月 CA 提升量。
+    pub(crate) ca_gain: u8,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { max_age: 24 }
+        Self {
+            max_age: 24,
+            ca_gain: 1,
+        }
     }
 }
 
 impl Settings {
     /// 设置值是否有效。
     fn is_valid(&self) -> bool {
-        (10..=60).contains(&self.max_age)
+        (10..=60).contains(&self.max_age) && (1..=200).contains(&self.ca_gain)
     }
 }
 

@@ -50,11 +50,11 @@ impl Session {
     }
 
     /// 刷新状态：读取游戏日期与所控俱乐部球员；若月份推进 1 个月则提升
-    /// 年龄低于 `max_age` 的球员 CA（不超过 PA），并返回最新快照。
+    /// 年龄低于 `max_age` 的球员 CA（每次提升 `ca_gain`，不超过 PA），并返回最新快照。
     ///
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
-    pub(crate) fn refresh(&mut self, max_age: u8) -> Result<Snapshot> {
+    pub(crate) fn refresh(&mut self, max_age: u8, ca_gain: u8) -> Result<Snapshot> {
         let today = self
             .fm
             .game_date()
@@ -83,6 +83,7 @@ impl Session {
             game_date,
             &mut self.last_game_date,
             max_age,
+            ca_gain,
         )?;
         Ok(Snapshot {
             name,

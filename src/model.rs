@@ -49,12 +49,13 @@ impl Player {
         })
     }
 
-    /// 将 CA 提升 1，但不超过 PA；年龄达到上限（含）或已满 PA 时不提升并返回 `None`。
-    pub(crate) fn raise_ca(&mut self, max_age: u8) -> Option<u16> {
-        if self.age >= f64::from(max_age) || self.ca >= self.pa {
+    /// 按 `ca_gain` 提升 CA，但不超过 PA；年龄达到上限（含）、增量为 0 或已满 PA 时
+    /// 不提升并返回 `None`。
+    pub(crate) fn raise_ca(&mut self, max_age: u8, ca_gain: u8) -> Option<u16> {
+        if ca_gain == 0 || self.age >= f64::from(max_age) || self.ca >= self.pa {
             return None;
         }
-        self.ca += 1;
+        self.ca = self.ca.saturating_add(u16::from(ca_gain)).min(self.pa);
         Some(self.ca)
     }
 }

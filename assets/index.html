@@ -16,6 +16,8 @@
   <p>
     CA 增长年龄上限
     <input id="max-age" type="number" min="10" max="60" step="1" value="24" aria-label="CA 增长年龄上限（低于此年龄才增长，不含）" style="width: 5rem">
+    每月 CA 增量
+    <input id="ca-gain" type="number" min="1" max="200" step="1" value="1" aria-label="每月 CA 增量" style="width: 5rem">
     <small id="settings-status" aria-live="polite"></small>
   </p>
   <div class="overflow-auto" style="max-height: 70vh">
@@ -33,6 +35,7 @@
   const summaryEl = document.getElementById('summary');
   const playersEl = document.getElementById('players');
   const maxAgeEl = document.getElementById('max-age');
+  const caGainEl = document.getElementById('ca-gain');
   const settingsStatusEl = document.getElementById('settings-status');
   let playerCount = null;
   let gameDate = '';
@@ -87,6 +90,7 @@
       const res = await fetch('/api/settings', { cache: 'no-store' });
       const data = await res.json();
       maxAgeEl.value = data.max_age;
+      caGainEl.value = data.ca_gain;
     } catch {
       settingsStatusEl.textContent = '读取设置失败';
     }
@@ -98,7 +102,10 @@
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ max_age: Number(maxAgeEl.value) }),
+        body: JSON.stringify({
+          max_age: Number(maxAgeEl.value),
+          ca_gain: Number(caGainEl.value),
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -106,6 +113,7 @@
         return;
       }
       maxAgeEl.value = data.max_age;
+      caGainEl.value = data.ca_gain;
       settingsStatusEl.textContent = '已保存';
     } catch {
       settingsStatusEl.textContent = '连接失败';
@@ -113,6 +121,7 @@
   }
 
   maxAgeEl.addEventListener('change', saveSettings);
+  caGainEl.addEventListener('change', saveSettings);
   loadSettings();
   refresh();
   setInterval(refresh, 10000);

@@ -25,8 +25,11 @@ pub(crate) fn start() -> Shared {
     thread::spawn(move || {
         let mut session = None;
         loop {
-            let max_age = settings::read_settings().max_age;
-            publish(&worker, refresh_session(&mut session, max_age));
+            let settings = settings::read_settings();
+            publish(
+                &worker,
+                refresh_session(&mut session, settings.max_age, settings.ca_gain),
+            );
             thread::sleep(INTERVAL);
         }
     });
@@ -34,14 +37,14 @@ pub(crate) fn start() -> Shared {
 }
 
 /// 复用当前会话刷新状态，月份推进时提升 CA；尚无会话时先附加，失败则丢弃会话。
-fn refresh_session(session: &mut Option<Session>, max_age: u8) -> Result<Snapshot> {
+fn refresh_session(session: &mut Option<Session>, max_age: u8, ca_gain: u8) -> Result<Snapshot> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
     let result = session
         .as_mut()
         .expect("会话已在上面初始化")
-        .refresh(max_age);
+        .refresh(max_age, ca_gain);
     if result.is_err() {
         *session = None;
     }

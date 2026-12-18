@@ -80,7 +80,12 @@ fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) 
     let saved = settings::write_settings(input);
     (
         StatusCode(200),
-        serde_json::json!({ "ok": true, "max_age": saved.max_age }).to_string(),
+        serde_json::json!({
+            "ok": true,
+            "max_age": saved.max_age,
+            "ca_gain": saved.ca_gain,
+        })
+        .to_string(),
     )
 }
 
@@ -123,11 +128,18 @@ fn handle_request(mut request: tiny_http::Request, shared: &Shared) {
             "text/plain; charset=utf-8",
             "Method Not Allowed".to_string(),
         ),
-        "/api/settings" if request.method() == &Method::Get => (
-            StatusCode(200),
-            "application/json; charset=utf-8",
-            serde_json::json!({ "max_age": settings::read_settings().max_age }).to_string(),
-        ),
+        "/api/settings" if request.method() == &Method::Get => {
+            let saved = settings::read_settings();
+            (
+                StatusCode(200),
+                "application/json; charset=utf-8",
+                serde_json::json!({
+                    "max_age": saved.max_age,
+                    "ca_gain": saved.ca_gain,
+                })
+                .to_string(),
+            )
+        }
         "/api/settings" if request.method() == &Method::Post => {
             let (status, body) = save_settings_json(&mut request);
             (status, "application/json; charset=utf-8", body)
