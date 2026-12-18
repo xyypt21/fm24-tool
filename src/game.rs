@@ -61,7 +61,7 @@ impl Session {
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
-        let (name, mut players) = manager::read_controlled_club(&self.fm, today)?;
+        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date)?;
 
         let save = reload::read_save_mark(&self.fm)?;
         if save != self.last_save {

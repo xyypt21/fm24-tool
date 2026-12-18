@@ -4,10 +4,10 @@ use anyhow::{Result, anyhow};
 
 use super::{pointer::read_pointer_vector, squad};
 use crate::fields::resolve_sub_ptr;
-use crate::game_date::GameDate;
 use crate::model::Player;
 use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END, schema_offset};
 use crate::process::FmProcess;
+use time::Date;
 
 /// 通过全局指针链直接读取人类主教练对象地址。
 fn read_manager_address(fm: &FmProcess) -> Result<u64> {
@@ -34,10 +34,7 @@ fn read_manager_address(fm: &FmProcess) -> Result<u64> {
 ///
 /// 先沿 `主教练 -> employment -> team -> club` 定位俱乐部，再遍历
 /// 俱乐部下属全部球队，合并球员。主教练位移与子记录偏移取自上游 schema。
-pub(crate) fn read_controlled_club(
-    fm: &FmProcess,
-    today: GameDate,
-) -> Result<(String, Vec<Player>)> {
+pub(crate) fn read_controlled_club(fm: &FmProcess, today: Date) -> Result<(String, Vec<Player>)> {
     let manager = read_manager_address(fm)?;
     let schema = fm.schemas();
     let subs = schema.staff_sub_records;

@@ -6,13 +6,13 @@ use anyhow::{Result, anyhow, bail};
 
 use super::date::decimal_age;
 use super::pointer::read_pointer_vector;
-use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{
     LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
     PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE, schema_offset,
 };
 use crate::process::FmProcess;
+use time::Date;
 
 /// 读取指定地址的 u16。
 fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
@@ -41,7 +41,7 @@ fn person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
 }
 
 /// 读取指定球队球员指针数组中的球员信息。
-fn read_team_players(fm: &FmProcess, team: u64, today: GameDate) -> Result<Vec<Player>> {
+fn read_team_players(fm: &FmProcess, team: u64, today: Date) -> Result<Vec<Player>> {
     let addresses = read_pointer_vector(fm, team, PLAYERS_BEGIN, PLAYERS_END, "球队球员")?;
 
     let ca_offset = schema_offset(fm, "p_ca")? as u64;
@@ -76,7 +76,7 @@ fn read_team_players(fm: &FmProcess, team: u64, today: GameDate) -> Result<Vec<P
 /// 读取俱乐部自有球队及关联球队（二队/B 队）的球员并合并，按 CA 降序排列。
 ///
 /// 同一球员不应在球队列表中重复出现；出现重复地址时报错。
-pub(crate) fn read_club_players(fm: &FmProcess, club: u64, today: GameDate) -> Result<Vec<Player>> {
+pub(crate) fn read_club_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec<Player>> {
     let mut teams = read_pointer_vector(fm, club, TEAMS_BEGIN, TEAMS_END, "俱乐部球队")?;
     teams.extend(read_pointer_vector(
         fm,
