@@ -5,21 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FM24 当前俱乐部</title>
 <link rel="stylesheet" href="/pico.min.css">
-<style>
-  #error { color: var(--pico-del-color); min-height: 1.5em; }
-  .num { text-align: right; }
-</style>
 </head>
 <body>
 <main class="container">
   <header>
-    <div id="club">加载中…</div>
-    <div id="error"></div>
+    <h1 id="club">加载中…</h1>
+    <p id="error" aria-live="polite"></p>
   </header>
-  <div id="summary"></div>
-  <table>
+  <p><small id="summary"></small></p>
+  <table class="striped">
     <thead>
-      <tr><th>姓名</th><th class="num">年龄</th><th class="num">CA</th><th class="num">PA</th></tr>
+      <tr><th>姓名</th><th>年龄</th><th>CA</th><th>PA</th></tr>
     </thead>
     <tbody id="players"></tbody>
   </table>
@@ -32,9 +28,8 @@
   let playerCount = null;
   let gameDate = '';
 
-  function cell(text, className) {
+  function cell(text) {
     const td = document.createElement('td');
-    if (className) td.className = className;
     td.textContent = text;
     return td;
   }
@@ -45,10 +40,10 @@
     for (const player of players) {
       const row = document.createElement('tr');
       row.append(
-        cell(player.name, ''),
-        cell(player.age.toFixed(1), 'num'),
-        cell(player.ca, 'num ca'),
-        cell(player.pa, 'num pa'),
+        cell(player.name),
+        cell(player.age.toFixed(1)),
+        cell(player.ca),
+        cell(player.pa),
       );
       playersEl.append(row);
     }
