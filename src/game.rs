@@ -21,8 +21,8 @@ pub(crate) struct Session {
     fm: FmProcess,
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Option<Date>,
-    /// 上次观察到的存档标识，用于检测是否读档。
-    last_save: Option<reload::SaveMark>,
+    /// 上次观察到的读档次数，用于检测是否读档。
+    last_save: Option<u64>,
 }
 
 impl Session {
@@ -56,10 +56,7 @@ impl Session {
     pub(crate) fn advance_month(&mut self) -> Result<(String, Vec<Player>, Date)> {
         if let Some(current) = reload::read_save_mark(&self.fm) {
             if let Some(previous) = self.last_save.filter(|previous| *previous != current) {
-                info!(
-                    "检测到读档：读档次数 {} -> {}，重置月份基准",
-                    previous.loads, current.loads
-                );
+                info!("检测到读档：读档次数 {previous} -> {current}，重置月份基准");
                 self.last_game_date = None;
             }
             self.last_save = Some(current);
