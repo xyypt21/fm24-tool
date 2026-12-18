@@ -9,7 +9,7 @@ use super::memory::{lookup_schema_offset, read_u16};
 use crate::model::{Player, sort_players};
 use crate::process::FmProcess;
 
-/// 游戏月份推进 1 个月时，将俱乐部全部球员的 CA 提升 1（不超过 PA）。
+/// 游戏月份推进 1 个月时，将俱乐部年龄低于上限的球员 CA 提升 1（不超过 PA）。
 ///
 /// 同月不处理；月份不是恰好下一个月时返回错误，不提升 CA。
 /// 写入后回读校验，确认游戏内存已接受新值。
@@ -18,6 +18,7 @@ pub(super) fn raise_ca_on_new_month(
     players: &mut [Player],
     date: Date,
     last_game_date: &mut Date,
+    max_age: u8,
 ) -> Result<()> {
     let previous = *last_game_date;
     let advance = month_advanced(previous, date)?;
@@ -27,9 +28,9 @@ pub(super) fn raise_ca_on_new_month(
     }
 
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
-    let raised = raise_players_ca(fm, players, ca_offset)?;
+    let raised = raise_players_ca(fm, players, ca_offset, max_age)?;
     info!(
-        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA",
+        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA（年龄上限 {max_age} 岁）",
         previous.year(),
         previous.month() as u8,
         date.year(),
@@ -39,20 +40,30 @@ pub(super) fn raise_ca_on_new_month(
     Ok(())
 }
 
-/// 提升全部球员的 CA，返回提升人数。
-fn raise_players_ca(fm: &FmProcess, players: &mut [Player], ca_offset: u64) -> Result<usize> {
+/// 提升年龄低于上限的球员的 CA，返回提升人数。
+fn raise_players_ca(
+    fm: &FmProcess,
+    players: &mut [Player],
+    ca_offset: u64,
+    max_age: u8,
+) -> Result<usize> {
     let mut raised = 0;
     for player in players {
-        if raise_player_ca(fm, player, ca_offset)? {
+        if raise_player_ca(fm, player, ca_offset, max_age)? {
             raised += 1;
         }
     }
     Ok(raised)
 }
 
-/// 提升单个球员的 CA 并写回校验；已达 PA 时返回 `Ok(false)`。
-fn raise_player_ca(fm: &FmProcess, player: &mut Player, ca_offset: u64) -> Result<bool> {
-    let Some(ca) = player.raise_ca() else {
+/// 提升单个球员的 CA 并写回校验；达到年龄上限或已达 PA 时返回 `Ok(false)`。
+fn raise_player_ca(
+    fm: &FmProcess,
+    player: &mut Player,
+    ca_offset: u64,
+    max_age: u8,
+) -> Result<bool> {
+    let Some(ca) = player.raise_ca(max_age) else {
         return Ok(false);
     };
     let addr = player.addr + ca_offset;

@@ -49,9 +49,9 @@ impl Player {
         })
     }
 
-    /// 将 CA 提升 1，但不超过 PA；返回提升后的 CA，已满则不提升并返回 `None`。
-    pub(crate) fn raise_ca(&mut self) -> Option<u16> {
-        if self.ca >= self.pa {
+    /// 将 CA 提升 1，但不超过 PA；年龄达到上限（含）或已满 PA 时不提升并返回 `None`。
+    pub(crate) fn raise_ca(&mut self, max_age: u8) -> Option<u16> {
+        if self.age >= f64::from(max_age) || self.ca >= self.pa {
             return None;
         }
         self.ca += 1;
@@ -74,3 +74,6 @@ pub(crate) fn sort_players(players: &mut [Player]) {
             .then_with(|| a.name.cmp(&b.name))
     });
 }
+
+#[cfg(test)]
+mod tests;

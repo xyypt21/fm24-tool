@@ -2,6 +2,7 @@
 //!
 //! 网页只读取这里发布的最新结果，不直接访问游戏内存。
 
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -10,6 +11,7 @@ use anyhow::Result;
 
 use crate::Session;
 use crate::model::Snapshot;
+use crate::settings::SharedSettings;
 
 /// 后台轮询间隔：用于刷新页面数据，也用于及时发现月份推进。
 const INTERVAL: Duration = Duration::from_secs(10);
@@ -18,13 +20,14 @@ const INTERVAL: Duration = Duration::from_secs(10);
 pub(crate) type Shared = Arc<Mutex<Result<Snapshot, String>>>;
 
 /// 启动后台监视线程，返回共享的读取结果。
-pub(crate) fn start() -> Shared {
+pub(crate) fn start(settings: SharedSettings) -> Shared {
     let shared = Arc::new(Mutex::new(Err("正在读取…".to_string())));
     let worker = Arc::clone(&shared);
     thread::spawn(move || {
         let mut session = None;
         loop {
-            publish(&worker, refresh_session(&mut session));
+            let max_age = settings.load(Ordering::Relaxed);
+            publish(&worker, refresh_session(&mut session, max_age));
             thread::sleep(INTERVAL);
         }
     });
@@ -32,11 +35,14 @@ pub(crate) fn start() -> Shared {
 }
 
 /// 复用当前会话刷新状态，月份推进时提升 CA；尚无会话时先附加，失败则丢弃会话。
-fn refresh_session(session: &mut Option<Session>) -> Result<Snapshot> {
+fn refresh_session(session: &mut Option<Session>, max_age: u8) -> Result<Snapshot> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
-    let result = session.as_mut().expect("会话已在上面初始化").refresh();
+    let result = session
+        .as_mut()
+        .expect("会话已在上面初始化")
+        .refresh(max_age);
     if result.is_err() {
         *session = None;
     }

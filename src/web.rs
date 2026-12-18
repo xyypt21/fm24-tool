@@ -1,13 +1,18 @@
-//! 本地网页 GUI：提供主页和只读的 `/api/snapshot` 状态接口。
+//! 本地网页 GUI：提供主页、只读的 `/api/snapshot` 状态接口和 `/api/settings` 设置接口。
 //!
 //! 后台监视线程负责读取俱乐部与提升 CA，网页只轮询并显示结果。
 
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
 use anyhow::{Result, anyhow};
 use log::info;
+use serde::Deserialize;
 use time::Date;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
 use crate::monitor::{self, Shared};
+use crate::settings::{self, SharedSettings};
 
 /// 主页模板。
 const INDEX_HTML: &str = include_str!("../assets/index.html");
@@ -22,14 +27,21 @@ const PORT: u16 = 8080;
 pub fn serve() -> Result<()> {
     let server =
         Server::http(("127.0.0.1", PORT)).map_err(|e| anyhow!("无法监听 127.0.0.1:{PORT}: {e}"))?;
-    let shared = monitor::start();
+    let settings = settings::load_settings();
+    let shared = monitor::start(Arc::clone(&settings));
     let url = format!("http://127.0.0.1:{PORT}");
     info!("网页 GUI 已启动：{url}");
     open_browser(&url);
     for request in server.incoming_requests() {
-        handle_request(request, &shared);
+        handle_request(request, &shared, &settings);
     }
     Ok(())
+}
+
+/// 设置接口请求体。
+#[derive(Deserialize)]
+struct SettingsRequest {
+    max_age: u8,
 }
 
 /// 把游戏日期格式化为 `YYYY-MM-DD`。
@@ -42,8 +54,9 @@ fn format_date(date: Date) -> String {
     )
 }
 
-/// 将后台最新读取结果编码为接口 JSON。
-fn format_state_json(shared: &Shared) -> String {
+/// 将后台最新读取结果与当前年龄上限编码为接口 JSON。
+fn format_state_json(shared: &Shared, settings: &SharedSettings) -> String {
+    let max_age = settings.load(Ordering::Relaxed);
     let state = shared.lock().expect("结果锁不会中毒");
     match &*state {
         Ok(club) => serde_json::json!({
@@ -51,6 +64,7 @@ fn format_state_json(shared: &Shared) -> String {
             "club": &club.name,
             "game_date": format_date(club.game_date),
             "players": &club.players,
+            "max_age": max_age,
             "error": null,
         }),
         Err(error) => serde_json::json!({
@@ -58,10 +72,44 @@ fn format_state_json(shared: &Shared) -> String {
             "club": "",
             "game_date": "",
             "players": [],
+            "max_age": max_age,
             "error": error,
         }),
     }
     .to_string()
+}
+
+/// 读取并保存网页提交的年龄上限，返回状态码与 JSON 响应体。
+fn save_settings_json(
+    request: &mut tiny_http::Request,
+    settings: &SharedSettings,
+) -> (StatusCode, String) {
+    let mut body = String::new();
+    if let Err(error) = request.as_reader().read_to_string(&mut body) {
+        return format_error_json(StatusCode(400), format!("读取请求失败：{error}"));
+    }
+    let input = match serde_json::from_str::<SettingsRequest>(&body) {
+        Ok(input) => input,
+        Err(error) => {
+            return format_error_json(StatusCode(400), format!("请求格式无效：{error}"));
+        }
+    };
+    if let Err(error) = settings::save_max_age(input.max_age) {
+        return format_error_json(StatusCode(400), format!("{error:#}"));
+    }
+    settings.store(input.max_age, Ordering::Relaxed);
+    (
+        StatusCode(200),
+        serde_json::json!({ "ok": true, "max_age": input.max_age }).to_string(),
+    )
+}
+
+/// 生成统一的错误 JSON 响应。
+fn format_error_json(status: StatusCode, message: String) -> (StatusCode, String) {
+    (
+        status,
+        serde_json::json!({ "ok": false, "error": message }).to_string(),
+    )
 }
 
 /// 用系统默认浏览器打开网址。
@@ -71,7 +119,7 @@ fn open_browser(url: &str) {
         .spawn();
 }
 
-fn handle_request(request: tiny_http::Request, shared: &Shared) {
+fn handle_request(mut request: tiny_http::Request, shared: &Shared, settings: &SharedSettings) {
     let path = request.url().split('?').next().unwrap_or("/");
 
     let (status, content_type, body) = match path {
@@ -88,9 +136,18 @@ fn handle_request(request: tiny_http::Request, shared: &Shared) {
         "/api/snapshot" if request.method() == &Method::Get => (
             StatusCode(200),
             "application/json; charset=utf-8",
-            format_state_json(shared),
+            format_state_json(shared, settings),
         ),
         "/api/snapshot" => (
+            StatusCode(405),
+            "text/plain; charset=utf-8",
+            "Method Not Allowed".to_string(),
+        ),
+        "/api/settings" if request.method() == &Method::Post => {
+            let (status, body) = save_settings_json(&mut request, settings);
+            (status, "application/json; charset=utf-8", body)
+        }
+        "/api/settings" => (
             StatusCode(405),
             "text/plain; charset=utf-8",
             "Method Not Allowed".to_string(),

@@ -1,6 +1,6 @@
 # fm24-tool
 
-获取运行中的 FM24 人类主教练所控制俱乐部的全名，以及球队球员（含二队/B 队）的姓名、年龄（保留一位小数）、CA、PA。当游戏内月份推进 1 个月时，将所控俱乐部全部球员的 CA 提升 1（不超过 PA），写回游戏内存并回读校验；检测到读档时重置月份记录，新档进入下个月才提升。
+获取运行中的 FM24 人类主教练所控制俱乐部的全名，以及球队球员（含二队/B 队）的姓名、年龄（保留一位小数）、CA、PA。当游戏内月份推进 1 个月时，将所控俱乐部年龄低于上限的球员 CA 提升 1（不超过 PA，默认上限 24 岁、不含 24 岁），写回游戏内存并回读校验；检测到读档时重置月份记录，新档进入下个月才提升。年龄上限可在网页中修改，设置保存在 `%APPDATA%\fm24-tool\settings.json`。
 仅支持 Windows，通过本地网页（`http://127.0.0.1:8080`）展示，启动后自动打开浏览器。后台线程持续监视游戏，网页只负责展示；关闭页面不影响月份检测与 CA 提升。
 
 ## 目录结构与文件作用
@@ -17,25 +17,30 @@ fm24-tool/
 │   └── pico.min.css        # Pico CSS 样式表（MIT）
 ├── src/
 │   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
-│   ├── model.rs            # 数据结构：Player，以及界面统一的 CA 降序、PA 降序、姓名升序排序
+│   ├── model.rs            # 数据结构：Player（CA 提升受年龄上限约束），以及界面统一的 CA 降序、PA 降序、姓名升序排序
+│   ├── model/
+│   │   └── tests.rs        # 球员 CA 增长年龄限制与 PA 上限的单元测试
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
 │   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
+│   ├── settings.rs         # 用户设置：CA 增长年龄上限的读写，保存在 %APPDATA%\fm24-tool\settings.json
+│   ├── settings/
+│   │   └── tests.rs        # 年龄上限校验的单元测试
 │   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份与读档检查
 │   ├── game/
 │   │   ├── date.rs         # 游戏内日期计算：日历换算、月份推进判断、年龄计算
 │   │   ├── date/
 │   │   │   └── tests.rs    # 日期换算、月份推进与年龄计算的单元测试
-│   │   ├── growth.rs       # 月份推进时提升 CA：写内存、回读校验、日志、排序
+│   │   ├── growth.rs       # 月份推进时提升年龄低于上限的球员 CA：写内存、回读校验、日志、排序
 │   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
 │   │   ├── memory.rs       # 游戏内存读取：基础类型、指针数组、schema 偏移与读档次数（主教练/球队/球员共用）
 │   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），重复球员报错
-│   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，GET /api/snapshot 返回后台发布的最新快照（只读）
+│   ├── web.rs              # 本地 HTTP 服务：主页、只读 GET /api/snapshot 最新快照、POST /api/settings 修改年龄上限
 │   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
 └── upstream/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升球员 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/snapshot` 返回最新结果，读取失败时返回错误信息，`assets/index.html` 轮询渲染。
+核心流程：`main.rs` 启动 `web::serve()`，先从 `%APPDATA%\fm24-tool\settings.json` 加载年龄上限（默认 24 岁），随后 `monitor.rs` 启动后台监视线程；后台线程与网页通过原子变量共享该上限，网页可修改并即时生效。网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时仅提升年龄低于上限的球员 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/snapshot` 返回最新结果与当前年龄上限，读取失败时返回错误信息，`assets/index.html` 轮询渲染并支持修改年龄上限。
 
 ## 建议阅读顺序
 
@@ -47,14 +52,15 @@ fm24-tool/
 6. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
 7. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
 8. **`src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
-9. **`src/game/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
-10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布结果。
-11. **`src/web.rs`**：只读 HTTP 接口如何把最新读取结果编码为 JSON 返回。
-12. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot` 并渲染合并后的球员表格。
-13. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
-14. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
-15. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
-16. **`src/game/date/tests.rs`**（可选）：需要验证或修改日期逻辑时，配合 `date.rs` 阅读对应测试。
+9. **`src/game/growth.rs`**：月份推进时如何按年龄上限提升 CA、回读校验并记录日志（年龄判定在 `model.rs`）。
+10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、读取当前年龄上限、提升 CA 并发布结果。
+11. **`src/settings.rs`**：年龄上限如何从 `%APPDATA%\fm24-tool\settings.json` 加载、校验、保存并与后台线程共享。
+12. **`src/web.rs`**：只读 HTTP 接口如何把最新读取结果与当前年龄上限编码为 JSON 返回，以及如何保存网页提交的年龄上限。
+13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、渲染合并后的球员表格并提交年龄上限设置。
+14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
+15. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
+16. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
+17. **`src/game/date/tests.rs`、`src/model/tests.rs`、`src/settings/tests.rs`**（可选）：需要验证或修改日期、年龄限制或设置校验逻辑时阅读对应测试。
 
 ## 日志
 
@@ -69,7 +75,8 @@ cargo run
 启动后会自动打开 `http://127.0.0.1:8080`；也可直接访问：
 
 - `GET /`：网页界面
-- `GET /api/snapshot`：返回后台线程发布的最新快照（俱乐部、游戏日期与球员 JSON），不修改游戏内存
+- `GET /api/snapshot`：返回后台线程发布的最新快照（俱乐部、游戏日期、球员与当前年龄上限 JSON），不修改游戏内存
+- `POST /api/settings`：请求体 `{"max_age": 24}`，校验年龄上限（10-60 岁，默认 24 岁，低于该年龄不含才提升 CA），保存到 `%APPDATA%\fm24-tool\settings.json` 并更新后台线程使用的共享设置
 
 后台线程每 10 秒检查一次，网页关闭后仍会继续检测月份并提升 CA。
 

@@ -13,6 +13,14 @@
     <p id="error" aria-live="polite"></p>
   </header>
   <p><small id="summary"></small></p>
+  <form id="settings-form">
+    <label for="max-age">CA 增长年龄上限（低于此年龄才增长，不含）</label>
+    <fieldset role="group">
+      <input id="max-age" type="number" min="10" max="60" step="1" value="24" required>
+      <button type="submit">保存</button>
+    </fieldset>
+    <small id="settings-status" aria-live="polite"></small>
+  </form>
   <div class="overflow-auto" style="max-height: 70vh">
     <table class="striped">
       <thead>
@@ -27,6 +35,9 @@
   const errorEl = document.getElementById('error');
   const summaryEl = document.getElementById('summary');
   const playersEl = document.getElementById('players');
+  const settingsForm = document.getElementById('settings-form');
+  const maxAgeEl = document.getElementById('max-age');
+  const settingsStatusEl = document.getElementById('settings-status');
   let playerCount = null;
   let gameDate = '';
 
@@ -55,6 +66,9 @@
     try {
       const res = await fetch('/api/snapshot', { cache: 'no-store' });
       const data = await res.json();
+      if (document.activeElement !== maxAgeEl) {
+        maxAgeEl.value = data.max_age;
+      }
       if (data.ok) {
         clubEl.textContent = data.club;
         errorEl.textContent = '';
@@ -74,6 +88,27 @@
       summaryEl.textContent = '';
     }
   }
+
+  settingsForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    settingsStatusEl.textContent = '';
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ max_age: Number(maxAgeEl.value) }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        settingsStatusEl.textContent = data.error || '保存失败';
+        return;
+      }
+      maxAgeEl.value = data.max_age;
+      settingsStatusEl.textContent = '已保存';
+    } catch {
+      settingsStatusEl.textContent = '连接失败';
+    }
+  });
 
   refresh();
   setInterval(refresh, 10000);

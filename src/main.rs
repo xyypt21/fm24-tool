@@ -8,6 +8,7 @@ mod game;
 mod model;
 mod monitor;
 mod offsets;
+mod settings;
 mod upstream;
 mod web;
 
