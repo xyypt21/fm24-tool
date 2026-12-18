@@ -4,9 +4,10 @@ use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
 
-use super::read_pointer_vector;
+use super::age::decimal_age;
+use super::pointer::read_pointer_vector;
 use crate::game_date::GameDate;
-use crate::model::Player;
+use crate::model::{Player, sort_players};
 use crate::offsets::Offsets;
 use crate::process::FmProcess;
 
@@ -14,24 +15,6 @@ use crate::process::FmProcess;
 fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
     let buf = fm.read_bytes(addr, 2).map_err(anyhow::Error::msg)?;
     Ok(u16::from_le_bytes([buf[0], buf[1]]))
-}
-
-/// 计算保留一位小数的年龄：年数差加上年内天数差占一年的比例。
-///
-/// 直接用「年内第几天」相减，一年统一按 366 天算，不判断闰年和该年
-/// 天数。生日未到时天数差为负，结果自然落在上一岁。闰年最多带来约
-/// 2 天误差，对保留一位小数（约 36 天）的显示没有影响。结果向下
-/// 截断，生日前不会提前进位成整岁。
-fn decimal_age(dob_day: u16, dob_year: u16, today: GameDate) -> Result<f64> {
-    let years = i64::from(today.year) - i64::from(dob_year);
-    let days = i64::from(today.day) - i64::from(dob_day);
-    if years < 0 {
-        bail!("生日晚于游戏日期");
-    }
-
-    let age = years as f64 + days as f64 / 366.0;
-    // 向下截断到一位小数，避免生日前被四舍五入成整岁。
-    Ok((age * 10.0).floor() / 10.0)
 }
 
 /// 按对象 vtable 判断球员类别，返回人员信息块偏移。
@@ -140,9 +123,6 @@ pub(crate) fn read_club_players(
         }
     }
 
-    players.sort_by(|a, b| b.ca().cmp(&a.ca()).then_with(|| a.name.cmp(&b.name)));
+    sort_players(&mut players);
     Ok(players)
 }
-
-#[cfg(test)]
-mod tests;

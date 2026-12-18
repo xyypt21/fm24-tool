@@ -2,7 +2,7 @@
 
 use anyhow::{Result, anyhow};
 
-use super::{read_pointer_vector, squad};
+use super::{pointer::read_pointer_vector, squad};
 use crate::game_date::GameDate;
 use crate::model::Player;
 use crate::offsets::Offsets;

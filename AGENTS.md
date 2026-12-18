@@ -7,5 +7,10 @@
 - **自动生成 rustdoc**：完成修改后执行 `cargo doc --no-deps --document-private-items`，确保文档可生成且无警告；产物位于 `target/doc/`，不提交。
 - **单元测试单独成文件**：测试代码放到对应的 `tests.rs` 文件，不要写在实现文件里的内联 `mod tests` 中。
 - **不要修改上游**：`upstream/fm-editor/` 为 git submodule，只通过 `#[path]` 引用。
+- **格式化范围**：只格式化本项目 `src/` 下的文件，不要执行仓库级 `cargo fmt` / `cargo fmt --check`——它们会沿 `#[path]` 检查甚至改写 `upstream/` 子模块。使用：
+  ```powershell
+  rustfmt --edition 2024 --config skip_children=true (Get-ChildItem src -Recurse -Filter *.rs).FullName
+  ```
+- **上游警告不处理**：上游代码的 rustfmt / clippy 警告属于上游风格或工具链版本差异，不要为消除警告修改上游。
 - **本地不要 `cargo build --release`**；用 debug 构建 / `cargo run` 验证。
 - 许可证 GPL-3.0-or-later。

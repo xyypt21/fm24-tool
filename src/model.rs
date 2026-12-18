@@ -62,3 +62,8 @@ impl Player {
         Some(self.ca)
     }
 }
+
+/// 按 CA 降序、姓名升序排序，作为界面统一展示顺序。
+pub(crate) fn sort_players(players: &mut [Player]) {
+    players.sort_by(|a, b| b.ca().cmp(&a.ca()).then_with(|| a.name.cmp(&b.name)));
+}
