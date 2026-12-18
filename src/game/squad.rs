@@ -35,13 +35,13 @@ const POSITION_FIELDS: [(&str, &str); 15] = [
     ("pos_wbr", "WBR"),
 ];
 
-/// 读取球员各位置的熟悉度（1-20，1 表示无熟悉度），按熟悉度降序拼接位置缩写。
+/// 读取球员各位置的熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序拼接缩写。
 fn read_positions(fm: &FmProcess, addr: u64) -> Result<String> {
     let mut positions = Vec::new();
     for (index, &(key, label)) in POSITION_FIELDS.iter().enumerate() {
         let offset = lookup_schema_offset(fm, key)? as u64;
         let familiarity = read_u8(fm, addr + offset)?;
-        if familiarity >= 2 {
+        if familiarity >= 15 {
             positions.push((familiarity, index, label));
         }
     }
