@@ -13,13 +13,12 @@ fm24-tool/
 ├── README.md               # 本帮助文档
 ├── AGENTS.md               # 项目约束与维护说明（给协作者/代理看）
 ├── assets/
-│   ├── offsets.toml        # FM24 内存偏移配置（主教练指针链、球队/球员数组、俱乐部名称、球员对象类别及偏移等）
 │   └── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口
 ├── src/
 │   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
 │   ├── model.rs            # 数据结构：Player，以及界面统一的 CA 降序排序
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布快照
-│   ├── offsets.rs          # 定义 Offsets 结构，并用 Offsets::load() 解析内嵌的 assets/offsets.toml（进程内只解析一次）
+│   ├── offsets.rs          # FM24 内存偏移常量（主教练指针链、球队/球员数组、俱乐部名称、球员对象类别及偏移、读档检测等）
 │   ├── reader.rs           # 读取编排：会话复用、状态读取，协调月份与读档检查
 │   ├── reader/
 │   │   ├── age.rs          # 年龄计算：年内天数差 / 366，向下截断到一位小数
@@ -39,26 +38,25 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取快照、不访问游戏内存。后台线程复用同一个已附加的 `fm.exe` 会话（仅在 `fm.exe` 退出时丢弃，下次循环重新附加；主菜单或读档读取失败时保留会话），偏移配置由 `offsets.rs` 从编译期内嵌的 `assets/offsets.toml` 解析并缓存，`reader/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `reader/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`reader/age.rs` 按游戏内日期计算年龄；`reader/month.rs` 判断月份推进，`reader/growth.rs` 在推进时提升球员 CA 并回读校验，`reader/save.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Player` 结构存入共享快照，`web.rs` 的 `GET /api/club` 返回快照，`assets/index.html` 轮询渲染。
+核心流程：`main.rs` 启动 `web::serve()`，`monitor.rs` 随后启动后台监视线程，网页只读取快照、不访问游戏内存。后台线程复用同一个已附加的 `fm.exe` 会话（仅在 `fm.exe` 退出时丢弃，下次循环重新附加；主菜单或读档读取失败时保留会话），内存偏移以 `offsets.rs` 中的常量在编译期确定，`reader/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `reader/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）并合并球员，`reader/age.rs` 按游戏内日期计算年龄；`reader/month.rs` 判断月份推进，`reader/growth.rs` 在推进时提升球员 CA 并回读校验，`reader/save.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Player` 结构存入共享快照，`web.rs` 的 `GET /api/club` 返回快照，`assets/index.html` 轮询渲染。
 
 ## 建议阅读顺序
 
 1. **`README.md`**（本文档）：先了解工具做什么、整体结构。
-2. **`assets/offsets.toml`**：了解需要用到哪些内存偏移，以及每项的含义。
-3. **`src/offsets.rs`**：看 `Offsets` 字段定义及 `Offsets::load()` 如何解析并缓存配置。
+2. **`src/offsets.rs`**：了解需要用到哪些内存偏移，以及每项的含义。
+3. **`src/reader.rs`**：读取编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
 4. **`src/model.rs`**：看 `Player` 的输出结构。
-5. **`src/reader.rs`**：读取编排，理解 `Session` 如何附加一次并复用于后续请求。
-6. **`src/reader/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
-7. **`src/reader/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA、去重合并；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
-8. **`src/reader/age.rs`**：年龄如何由生日与游戏内日期计算。
-9. **`src/reader/month.rs`**：游戏日期换算及月份推进判断（只能逐月推进，异常变化报错）。
-10. **`src/reader/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
-11. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布快照。
-12. **`src/web.rs`**：只读 HTTP 接口如何把快照编码为 JSON 返回。
-13. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
-14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
-15. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
-16. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
+5. **`src/reader/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
+6. **`src/reader/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA、去重合并；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
+7. **`src/reader/age.rs`**：年龄如何由生日与游戏内日期计算。
+8. **`src/reader/month.rs`**：游戏日期换算及月份推进判断（只能逐月推进，异常变化报错）。
+9. **`src/reader/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。
+10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、提升 CA 并发布快照。
+11. **`src/web.rs`**：只读 HTTP 接口如何把快照编码为 JSON 返回。
+12. **`assets/index.html`**：前端页面如何轮询 `/api/club` 并渲染合并后的球员表格。
+13. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
+14. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
+15. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
 
 ## 日志
 

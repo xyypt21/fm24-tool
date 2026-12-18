@@ -14,7 +14,6 @@ use time::Date;
 
 use crate::game_version::GameVersion;
 use crate::model::Player;
-use crate::offsets::Offsets;
 use crate::process::FmProcess;
 
 /// 与运行中 `fm.exe` 的复用会话：只附加一次，后续请求复用已打开的句柄。
@@ -51,13 +50,12 @@ impl Session {
 
     /// 只读获取当前状态：俱乐部全名、全部球员及游戏日期。
     pub(crate) fn read_state(&self) -> Result<(String, Vec<Player>, Date)> {
-        let offsets = Offsets::load()?;
         let today = self
             .fm
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = month::calendar_date(today)?;
-        let (name, players) = manager::read_controlled_club(&self.fm, offsets, today)?;
+        let (name, players) = manager::read_controlled_club(&self.fm, today)?;
         Ok((name, players, game_date))
     }
 
@@ -67,8 +65,7 @@ impl Session {
     /// 若检测到读档（读档次数变化），先重置月份基准，
     /// 本次不提升 CA，等新档进入下一个月才提升。
     pub(crate) fn advance_month(&mut self) -> Result<(String, Vec<Player>, Date)> {
-        let offsets = Offsets::load()?;
-        if let Some(current) = save::read_save_mark(&self.fm, offsets) {
+        if let Some(current) = save::read_save_mark(&self.fm) {
             if let Some(previous) = self.last_save.filter(|previous| *previous != current) {
                 info!(
                     "检测到读档：读档次数 {} -> {}，重置月份基准",

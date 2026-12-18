@@ -8,7 +8,10 @@ use super::age::decimal_age;
 use super::pointer::read_pointer_vector;
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
-use crate::offsets::Offsets;
+use crate::offsets::{
+    LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
+    PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE,
+};
 use crate::process::FmProcess;
 
 /// 读取指定地址的 u16。
@@ -21,16 +24,16 @@ fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
 ///
 /// 普通球员（`ACTUAL_PLAYER`）无偏移；球员兼职员
 /// （`ACTUAL_PLAYER_AND_NON_PLAYER`）在球员部分之后多出职员数据，人员信息块
-/// 整体后移，偏移量见配置。虚拟球员（`VIRTUAL_PLAYER`）是无真实数据的占位
+/// 整体后移，偏移量见 `PLAYER_COACH_SHIFT`。虚拟球员（`VIRTUAL_PLAYER`）是无真实数据的占位
 /// 对象，返回 `None` 表示跳过；其余未知类别报错。
-fn person_shift(fm: &FmProcess, addr: u64, offsets: &Offsets) -> Result<Option<u64>> {
+fn person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
     let vtable = fm.read_u64(addr).map_err(anyhow::Error::msg)?;
     let is = |rva: u64| fm.gp_base.checked_add(rva) == Some(vtable);
-    if is(offsets.player_vtable) {
+    if is(PLAYER_VTABLE) {
         Ok(Some(0))
-    } else if is(offsets.player_coach_vtable) {
-        Ok(Some(offsets.player_coach_shift))
-    } else if is(offsets.virtual_player_vtable) {
+    } else if is(PLAYER_COACH_VTABLE) {
+        Ok(Some(PLAYER_COACH_SHIFT))
+    } else if is(VIRTUAL_PLAYER_VTABLE) {
         Ok(None)
     } else {
         bail!("球员 0x{addr:X} 的类别未识别：vtable=0x{vtable:X}")
@@ -38,19 +41,8 @@ fn person_shift(fm: &FmProcess, addr: u64, offsets: &Offsets) -> Result<Option<u
 }
 
 /// 读取指定球队球员指针数组中的球员信息。
-fn read_team_players(
-    fm: &FmProcess,
-    team: u64,
-    offsets: &Offsets,
-    today: GameDate,
-) -> Result<Vec<Player>> {
-    let addresses = read_pointer_vector(
-        fm,
-        team,
-        offsets.players_begin,
-        offsets.players_end,
-        "球队球员",
-    )?;
+fn read_team_players(fm: &FmProcess, team: u64, today: GameDate) -> Result<Vec<Player>> {
+    let addresses = read_pointer_vector(fm, team, PLAYERS_BEGIN, PLAYERS_END, "球队球员")?;
 
     let schema = fm.schemas();
     let ca_offset = schema
@@ -64,7 +56,7 @@ fn read_team_players(
         .ok_or_else(|| anyhow!("p_dob 未映射"))?;
     let mut players = Vec::with_capacity(addresses.len());
     for addr in addresses {
-        let Some(shift) = person_shift(fm, addr, offsets)? else {
+        let Some(shift) = person_shift(fm, addr)? else {
             continue;
         };
         // 人员信息块整体后移的类别直接从后移后的地址读取，字段仍按 schema 偏移解析。
@@ -91,31 +83,20 @@ fn read_team_players(
 /// 读取俱乐部自有球队及关联球队（二队/B 队）的球员并合并，按 CA 降序排列。
 ///
 /// 球员可能同时出现在多支球队中，按地址去重。
-pub(crate) fn read_club_players(
-    fm: &FmProcess,
-    club: u64,
-    offsets: &Offsets,
-    today: GameDate,
-) -> Result<Vec<Player>> {
-    let mut teams = read_pointer_vector(
-        fm,
-        club,
-        offsets.teams_begin,
-        offsets.teams_end,
-        "俱乐部球队",
-    )?;
+pub(crate) fn read_club_players(fm: &FmProcess, club: u64, today: GameDate) -> Result<Vec<Player>> {
+    let mut teams = read_pointer_vector(fm, club, TEAMS_BEGIN, TEAMS_END, "俱乐部球队")?;
     teams.extend(read_pointer_vector(
         fm,
         club,
-        offsets.linked_teams_begin,
-        offsets.linked_teams_end,
+        LINKED_TEAMS_BEGIN,
+        LINKED_TEAMS_END,
         "关联球队",
     )?);
 
     let mut seen = HashSet::new();
     let mut players = Vec::new();
     for team in teams {
-        for player in read_team_players(fm, team, offsets, today)? {
+        for player in read_team_players(fm, team, today)? {
             // 一线队与二队可能有重叠球员，按地址去重。
             if seen.insert(player.addr) {
                 players.push(player);
