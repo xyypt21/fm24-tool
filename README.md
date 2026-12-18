@@ -31,7 +31,7 @@ fm24-tool/
 │   │   │   └── tests.rs    # 月份推进检测的单元测试
 │   │   ├── pointer.rs      # 指针数组读取（主教练/球队/球员共用）
 │   │   ├── reload.rs       # 读档检测：读取读档次数
-│   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），去重合并球员
+│   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），重复球员报错
 │   ├── web.rs              # 本地 HTTP 服务：/ 返回页面，GET /api/club 返回后台发布的快照（只读）
 │   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
 └── upstream/
@@ -47,7 +47,7 @@ fm24-tool/
 3. **`src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
 4. **`src/model.rs`**：看 `Player` 的输出结构。
 5. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
-6. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA、去重合并；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
+6. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
 7. **`src/game/age.rs`**：年龄如何由生日与游戏内日期计算。
 8. **`src/game/month.rs`**：游戏日期换算及月份推进判断（只能逐月推进，异常变化报错）。
 9. **`src/game/growth.rs`**：月份推进时如何提升 CA、回读校验并记录日志。

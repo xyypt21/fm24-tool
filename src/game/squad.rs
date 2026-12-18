@@ -75,7 +75,7 @@ fn read_team_players(fm: &FmProcess, team: u64, today: GameDate) -> Result<Vec<P
 
 /// 读取俱乐部自有球队及关联球队（二队/B 队）的球员并合并，按 CA 降序排列。
 ///
-/// 球员可能同时出现在多支球队中，按地址去重。
+/// 同一球员不应在球队列表中重复出现；出现重复地址时报错。
 pub(crate) fn read_club_players(fm: &FmProcess, club: u64, today: GameDate) -> Result<Vec<Player>> {
     let mut teams = read_pointer_vector(fm, club, TEAMS_BEGIN, TEAMS_END, "俱乐部球队")?;
     teams.extend(read_pointer_vector(
@@ -90,10 +90,14 @@ pub(crate) fn read_club_players(fm: &FmProcess, club: u64, today: GameDate) -> R
     let mut players = Vec::new();
     for team in teams {
         for player in read_team_players(fm, team, today)? {
-            // 一线队与二队可能有重叠球员，按地址去重。
-            if seen.insert(player.addr) {
-                players.push(player);
+            if !seen.insert(player.addr) {
+                bail!(
+                    "球员 {}（0x{:X}）在球队列表中重复出现",
+                    player.name,
+                    player.addr
+                );
             }
+            players.push(player);
         }
     }
 
