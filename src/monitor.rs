@@ -22,27 +22,34 @@ pub(crate) fn start() -> Shared {
     let shared = Arc::new(Mutex::new(Err("正在读取…".to_string())));
     let state = Arc::clone(&shared);
     thread::spawn(move || {
-        let mut session = None;
+        let mut monitor = Monitor::default();
         loop {
-            publish(&state, step(&mut session));
+            publish(&state, monitor.refresh());
             thread::sleep(INTERVAL);
         }
     });
     shared
 }
 
-/// 执行一次检查：复用会话读取状态，月份推进时提升 CA；任何失败都丢弃会话，
-/// 下轮重新附加。
-fn step(session: &mut Option<Session>) -> Result<Snapshot> {
-    let active = match session {
-        Some(active) => active,
-        None => session.insert(Session::attach()?),
-    };
-    let result = active.refresh();
-    if result.is_err() {
-        *session = None;
+/// 监听循环持有的会话状态：附加成功后复用，读取失败则丢弃并在下轮重新附加。
+#[derive(Default)]
+struct Monitor {
+    session: Option<Session>,
+}
+
+impl Monitor {
+    /// 复用当前会话刷新状态，月份推进时提升 CA；尚无会话时先附加，任何失败都丢弃会话。
+    fn refresh(&mut self) -> Result<Snapshot> {
+        let active = match &mut self.session {
+            Some(active) => active,
+            None => self.session.insert(Session::attach()?),
+        };
+        let result = active.refresh();
+        if result.is_err() {
+            self.session = None;
+        }
+        result
     }
-    result
 }
 
 /// 写入一次检查的结果；读取失败时替换为错误信息，只在错误内容变化时记录日志。
