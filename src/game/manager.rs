@@ -6,7 +6,7 @@ use super::{pointer::read_pointer_vector, squad};
 use crate::fields::resolve_sub_ptr;
 use crate::game_date::GameDate;
 use crate::model::Player;
-use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END};
+use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END, schema_offset};
 use crate::process::FmProcess;
 
 /// 通过全局指针链直接读取人类主教练对象地址。
@@ -48,9 +48,7 @@ pub(crate) fn read_controlled_club(
     let club = resolve_sub_ptr(fm, manager_base, "club", subs)
         .ok_or_else(|| anyhow!("无法解析人类主教练的 club"))?;
 
-    let name_offset = schema
-        .offset_of("c_full_name")
-        .ok_or_else(|| anyhow!("c_full_name 未映射"))? as u64;
+    let name_offset = schema_offset(fm, "c_full_name")? as u64;
     let name_ptr = fm
         .read_u64(club + name_offset)
         .map_err(anyhow::Error::msg)?;

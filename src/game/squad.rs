@@ -10,7 +10,7 @@ use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{
     LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
-    PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE,
+    PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE, schema_offset,
 };
 use crate::process::FmProcess;
 
@@ -44,16 +44,9 @@ fn person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
 fn read_team_players(fm: &FmProcess, team: u64, today: GameDate) -> Result<Vec<Player>> {
     let addresses = read_pointer_vector(fm, team, PLAYERS_BEGIN, PLAYERS_END, "球队球员")?;
 
-    let schema = fm.schemas();
-    let ca_offset = schema
-        .offset_of("p_ca")
-        .ok_or_else(|| anyhow!("p_ca 未映射"))? as u64;
-    let pa_offset = schema
-        .offset_of("p_pa")
-        .ok_or_else(|| anyhow!("p_pa 未映射"))? as u64;
-    let dob_offset = schema
-        .offset_of("p_dob")
-        .ok_or_else(|| anyhow!("p_dob 未映射"))?;
+    let ca_offset = schema_offset(fm, "p_ca")? as u64;
+    let pa_offset = schema_offset(fm, "p_pa")? as u64;
+    let dob_offset = schema_offset(fm, "p_dob")?;
     let mut players = Vec::with_capacity(addresses.len());
     for addr in addresses {
         let Some(shift) = person_shift(fm, addr)? else {

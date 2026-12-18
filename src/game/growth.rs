@@ -6,6 +6,7 @@ use time::Date;
 
 use super::month::month_advanced;
 use crate::model::{Player, sort_players};
+use crate::offsets::schema_offset;
 use crate::process::FmProcess;
 
 /// 游戏月份推进 1 个月时，将俱乐部全部球员的 CA 提升 1（不超过 PA）。
@@ -24,10 +25,7 @@ pub(super) fn raise_ca_on_new_month(
     if !advance {
         return Ok(());
     }
-    let ca_offset = fm
-        .schemas()
-        .offset_of("p_ca")
-        .ok_or_else(|| anyhow!("p_ca 未映射"))? as u64;
+    let ca_offset = schema_offset(fm, "p_ca")? as u64;
     let mut raised = 0;
     let mut full = 0;
     for player in players.iter_mut() {

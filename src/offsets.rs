@@ -6,6 +6,17 @@
 //!
 //! 来源：fm_offsets_info.json 的 human_manager_chain，以及实机内存确认。
 
+use anyhow::{Result, anyhow};
+
+use crate::process::FmProcess;
+
+/// 从上游 schema 读取字段偏移；字段未映射时报错。
+pub(crate) fn schema_offset(fm: &FmProcess, field: &str) -> Result<usize> {
+    fm.schemas()
+        .offset_of(field)
+        .ok_or_else(|| anyhow!("{field} 未映射"))
+}
+
 // ---------------------------------------------------------------------------
 // 人类主教练容器：fm.exe + root -> 容器 -> 主教练指针数组 -> 主教练对象
 // ---------------------------------------------------------------------------
