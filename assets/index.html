@@ -13,12 +13,14 @@
     <p id="error" aria-live="polite"></p>
   </header>
   <p><small id="summary"></small></p>
-  <table class="striped">
-    <thead>
-      <tr><th>姓名</th><th>年龄</th><th>CA</th><th>PA</th></tr>
-    </thead>
-    <tbody id="players"></tbody>
-  </table>
+  <div class="overflow-auto" style="max-height: 70vh">
+    <table class="striped">
+      <thead>
+        <tr><th>姓名</th><th>年龄</th><th>CA</th><th>PA</th></tr>
+      </thead>
+      <tbody id="players"></tbody>
+    </table>
+  </div>
 </main>
 <script>
   const clubEl = document.getElementById('club');
@@ -58,17 +60,19 @@
         errorEl.textContent = '';
         gameDate = data.game_date || '';
         renderPlayers(data.players || []);
+        const parts = [];
+        if (gameDate) parts.push('游戏日期 ' + gameDate);
+        parts.push(`共 ${playerCount} 名球员`);
+        parts.push('上次更新 ' + new Date().toLocaleTimeString());
+        summaryEl.textContent = parts.join(' · ');
       } else {
         errorEl.textContent = data.error || '读取失败';
+        summaryEl.textContent = '';
       }
-    } catch (e) {
-      errorEl.textContent = '无法连接本地服务：' + e.message;
+    } catch {
+      errorEl.textContent = '连接失败';
+      summaryEl.textContent = '';
     }
-    const parts = [];
-    if (gameDate) parts.push('游戏日期 ' + gameDate);
-    if (playerCount !== null) parts.push(`共 ${playerCount} 名球员`);
-    parts.push('上次更新 ' + new Date().toLocaleTimeString());
-    summaryEl.textContent = parts.join(' · ');
   }
 
   refresh();
