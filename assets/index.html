@@ -13,25 +13,28 @@
     <p id="error" aria-live="polite"></p>
   </header>
   <p><small id="summary"></small></p>
-  <p>
-    CA 增长年龄上限
-    <input id="max-age" type="number" min="10" max="60" step="1" value="24" aria-label="CA 增长年龄上限（达到或超过此年龄不增长）" style="width: 5rem">
-    每月 CA 增量
-    <input id="ca-gain" type="number" min="1" max="200" step="1" value="1" aria-label="每月 CA 增量" style="width: 5rem">
-  </p>
-  <p>
-    70% 阈值年龄
-    <input id="age-young" type="number" min="10" max="60" step="1" value="18" aria-label="70% 阈值年龄（低于此年龄 CA 阈值为 PA 的 70%）" style="width: 5rem">
-    80% 阈值年龄
-    <input id="age-mid" type="number" min="10" max="60" step="1" value="20" aria-label="80% 阈值年龄（低于此年龄 CA 阈值为 PA 的 80%）" style="width: 5rem">
-    90% 阈值年龄
-    <input id="age-old" type="number" min="10" max="60" step="1" value="22" aria-label="90% 阈值年龄（低于此年龄 CA 阈值为 PA 的 90%）" style="width: 5rem">
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-bottom: 1rem; font-size: .8rem">
+    <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">CA 增长年龄上限
+      <input id="max-age" type="number" min="10" max="60" step="1" value="24" aria-label="CA 增长年龄上限（达到或超过此年龄不增长）" style="width: 4.25rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
+    </label>
+    <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">每月 CA 增量
+      <input id="ca-gain" type="number" min="1" max="200" step="1" value="1" aria-label="每月 CA 增量" style="width: 4.25rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
+    </label>
+    <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">70% 阈值年龄
+      <input id="age-young" type="number" min="10" max="60" step="1" value="18" aria-label="70% 阈值年龄（低于此年龄 CA 阈值为 PA 的 70%）" style="width: 4.25rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
+    </label>
+    <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">80% 阈值年龄
+      <input id="age-mid" type="number" min="10" max="60" step="1" value="20" aria-label="80% 阈值年龄（低于此年龄 CA 阈值为 PA 的 80%）" style="width: 4.25rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
+    </label>
+    <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">90% 阈值年龄
+      <input id="age-old" type="number" min="10" max="60" step="1" value="22" aria-label="90% 阈值年龄（低于此年龄 CA 阈值为 PA 的 90%）" style="width: 4.25rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
+    </label>
     <small id="settings-status" aria-live="polite"></small>
-  </p>
+  </div>
   <div class="overflow-auto" style="max-height: 70vh">
     <table class="striped">
       <thead>
-        <tr><th>姓名</th><th>年龄</th><th>CA</th><th>PA</th></tr>
+        <tr><th>姓名</th><th>年龄</th><th>CA</th><th>阈值</th><th>PA</th></tr>
       </thead>
       <tbody id="players"></tbody>
     </table>
@@ -48,7 +51,6 @@
   const ageMidEl = document.getElementById('age-mid');
   const ageOldEl = document.getElementById('age-old');
   const settingsStatusEl = document.getElementById('settings-status');
-  let playerCount = null;
   let gameDate = '';
 
   function cell(text) {
@@ -59,17 +61,19 @@
 
   function renderPlayers(players) {
     playersEl.replaceChildren();
-    playerCount = players.length;
-    for (const player of players) {
+    const eligible = players.filter((player) => player.ca < player.ca_limit);
+    for (const player of eligible) {
       const row = document.createElement('tr');
       row.append(
         cell(player.name),
         cell(player.age.toFixed(1)),
         cell(player.ca),
+        cell(player.ca_limit),
         cell(player.pa),
       );
       playersEl.append(row);
     }
+    return { eligible: eligible.length, total: players.length };
   }
 
   async function refresh() {
@@ -80,10 +84,10 @@
         clubEl.textContent = data.club;
         errorEl.textContent = '';
         gameDate = data.game_date || '';
-        renderPlayers(data.players || []);
+        const counts = renderPlayers(data.players || []);
         const parts = [];
         if (gameDate) parts.push('游戏日期 ' + gameDate);
-        parts.push(`共 ${playerCount} 名球员`);
+        parts.push(`可提升 ${counts.eligible} / 共 ${counts.total} 名球员`);
         parts.push('上次更新 ' + new Date().toLocaleTimeString());
         summaryEl.textContent = parts.join(' · ');
       } else {

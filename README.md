@@ -13,7 +13,7 @@ fm24-tool/
 ├── README.md               # 本帮助文档
 ├── AGENTS.md               # 项目约束与维护说明（给协作者/代理看）
 ├── assets/
-│   ├── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口并渲染结果，修改年龄上限、三档阈值年龄或 CA 增量后自动保存
+│   ├── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口并渲染结果（仅显示 CA 未达阈值的球员并展示阈值列），修改任一设置后自动保存
 │   └── pico.min.css        # Pico CSS 样式表（MIT）
 ├── src/
 │   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
@@ -40,7 +40,7 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台监视线程每轮从该文件读取设置，前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员并按年龄与 PA 计算 CA 阈值写入 `Player`，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升未达 CA 阈值的球员 CA（按每月增量，不超过阈值）并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/snapshot` 返回最新结果，读取失败时返回错误信息，`assets/index.html` 轮询渲染并在任一设置输入框的值变化时自动保存。
+核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台监视线程每轮从该文件读取设置，前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员并按年龄与 PA 计算 CA 阈值写入 `Player`，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 在推进时提升未达 CA 阈值的球员 CA（按每月增量，不超过阈值）并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player` 结构发布给网页，`web.rs` 的 `GET /api/snapshot` 返回最新结果，读取失败时返回错误信息，`assets/index.html` 轮询渲染球员表格（仅显示未达到 CA 阈值的球员并展示阈值列），并在任一设置输入框的值变化时自动保存。
 
 ## 建议阅读顺序
 
@@ -56,7 +56,7 @@ fm24-tool/
 10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、每轮从设置文件读取全部设置、提升 CA 并发布结果。
 11. **`src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、各年龄段 CA 阈值如何计算、失败时重置默认值（文件是前后端唯一交接点）。
 12. **`src/web.rs`**：只读快照接口如何编码 JSON 返回，以及设置接口如何读写全部设置项。
-13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、渲染合并后的球员表格，并在任一设置输入框修改后自动保存。
+13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、渲染合并后的球员表格（仅显示 CA 未达阈值的球员，含阈值列），并在任一设置输入框修改后自动保存。
 14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
 15. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
 16. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
