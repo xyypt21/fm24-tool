@@ -9,27 +9,28 @@ use super::memory::{lookup_schema_offset, read_u16};
 use crate::model::{Player, sort_players};
 use crate::process::FmProcess;
 
-/// 计算下个月能够提升 CA 的球员及其预览值，不写入游戏内存。
+/// 筛选当前能够提升 CA 的球员，保留游戏内实际 CA，不修改 CA 也不写入游戏内存。
 ///
 /// 已达到 CA 阈值的球员不包含在结果中。
 pub(super) fn preview_players(players: &[Player], ca_gain: u8) -> Vec<Player> {
+    if ca_gain == 0 {
+        return Vec::new();
+    }
     let mut preview: Vec<Player> = players
         .iter()
-        .filter_map(|player| {
-            let mut preview = player.clone();
-            preview.raise_ca(ca_gain).map(|_| preview)
-        })
+        .filter(|player| player.ca < player.ca_limit)
+        .cloned()
         .collect();
     sort_players(&mut preview);
     preview
 }
 
-/// 游戏月份推进 1 个月时，将预览中的球员 CA 写入游戏内存并回读校验。
+/// 游戏月份推进 1 个月时，提升预览中的球员 CA 并写入游戏内存、回读校验。
 ///
-/// 同月不处理；月份不是恰好下一个月时返回错误，不写入 CA。
+/// 同月不处理，预览中的 CA 保持不变；月份不是恰好下一个月时返回错误，不提升 CA。
 pub(super) fn raise_ca_on_new_month(
     fm: &FmProcess,
-    preview: &[Player],
+    preview: &mut [Player],
     date: Date,
     last_game_date: &mut Date,
     ca_gain: u8,
@@ -41,6 +42,9 @@ pub(super) fn raise_ca_on_new_month(
         return Ok(());
     }
 
+    for player in preview.iter_mut() {
+        let _ = player.raise_ca(ca_gain);
+    }
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
     let raised = write_players_ca(fm, preview, ca_offset)?;
     info!(
@@ -50,6 +54,7 @@ pub(super) fn raise_ca_on_new_month(
         date.year(),
         date.month() as u8
     );
+    sort_players(preview);
     Ok(())
 }
 
