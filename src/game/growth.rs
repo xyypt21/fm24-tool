@@ -10,20 +10,17 @@ use crate::process::FmProcess;
 
 /// 游戏月份推进 1 个月时，将俱乐部全部球员的 CA 提升 1（不超过 PA）。
 ///
-/// 首次观察只记录当前月份。同月不处理；月份不是恰好下一个月时返回错误，
-/// 不提升 CA。写入后回读校验，确认游戏内存已接受新值。
+/// 同月不处理；月份不是恰好下一个月时返回错误，不提升 CA。
+/// 写入后回读校验，确认游戏内存已接受新值。
 pub(super) fn raise_ca_on_new_month(
     fm: &FmProcess,
     players: &mut [Player],
     date: Date,
-    last_game_date: &mut Option<Date>,
+    last_game_date: &mut Date,
 ) -> Result<()> {
     let previous = *last_game_date;
-    let advance = match previous {
-        Some(previous) => month_advanced(previous, date)?,
-        None => false,
-    };
-    *last_game_date = Some(date);
+    let advance = month_advanced(previous, date)?;
+    *last_game_date = date;
     if !advance {
         return Ok(());
     }
@@ -53,15 +50,13 @@ pub(super) fn raise_ca_on_new_month(
         }
         raised += 1;
     }
-    if let Some(previous) = previous {
-        info!(
-            "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA，{full} 人已达 PA",
-            previous.year(),
-            previous.month() as u8,
-            date.year(),
-            date.month() as u8
-        );
-    }
+    info!(
+        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA，{full} 人已达 PA",
+        previous.year(),
+        previous.month() as u8,
+        date.year(),
+        date.month() as u8
+    );
     sort_players(players);
     Ok(())
 }
