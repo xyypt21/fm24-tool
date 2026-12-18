@@ -22,9 +22,7 @@ fm24-tool/
 │   │   └── tests.rs        # 球员 CA 增长年龄限制与 PA 上限的单元测试
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
 │   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
-│   ├── settings.rs         # 用户设置：CA 增长年龄上限的读写，保存在 %APPDATA%\fm24-tool\settings.json，读取或保存失败时用默认值重新生成
-│   ├── settings/
-│   │   └── tests.rs        # 年龄上限校验的单元测试
+│   ├── settings.rs         # 用户设置：CA 增长年龄上限的读写，保存在 %APPDATA%\fm24-tool\settings.json，失败时用默认值重新生成
 │   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份与读档检查
 │   ├── game/
 │   │   ├── date.rs         # 游戏内日期计算：日历换算、月份推进判断、年龄计算
@@ -60,7 +58,7 @@ fm24-tool/
 14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
 15. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
 16. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
-17. **`src/game/date/tests.rs`、`src/model/tests.rs`、`src/settings/tests.rs`**（可选）：需要验证或修改日期、年龄限制或设置校验逻辑时阅读对应测试。
+17. **`src/game/date/tests.rs`、`src/model/tests.rs`**（可选）：需要验证或修改日期或年龄限制逻辑时阅读对应测试。
 
 ## 日志
 
@@ -77,7 +75,7 @@ cargo run
 - `GET /`：网页界面
 - `GET /api/snapshot`：返回后台线程发布的最新快照（俱乐部、游戏日期与球员 JSON），不修改游戏内存
 - `GET /api/settings`：从设置文件读取当前年龄上限，返回 `{"max_age": 24}`
-- `POST /api/settings`：请求体 `{"max_age": 24}`，校验年龄上限（10-60 岁，默认 24 岁，低于该年龄不含才提升 CA）并只写入 `%APPDATA%\fm24-tool\settings.json`；写入失败时用默认值 24 重新生成文件并返回 24；后台线程下一轮轮询时从文件读取新值
+- `POST /api/settings`：请求体 `{"max_age": 24}`，只写入 `%APPDATA%\fm24-tool\settings.json`；值不在 10-60 岁或写入失败时用默认值 24 重新生成文件并返回 24；后台线程下一轮轮询时从文件读取新值
 
 后台线程每 10 秒检查一次，网页关闭后仍会继续检测月份并提升 CA。
 
