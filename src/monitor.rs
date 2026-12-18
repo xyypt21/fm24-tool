@@ -21,29 +21,24 @@ pub(crate) type Shared = Arc<Mutex<Result<Snapshot, String>>>;
 pub(crate) fn start() -> Shared {
     let shared = Arc::new(Mutex::new(Err("正在读取…".to_string())));
     let state = Arc::clone(&shared);
-    thread::spawn(move || run(state));
+    thread::spawn(move || {
+        let mut session = None;
+        loop {
+            publish(&state, step(&mut session));
+            thread::sleep(INTERVAL);
+        }
+    });
     shared
-}
-
-/// 后台循环：读取状态并发布，然后等待下一轮。
-fn run(shared: Shared) {
-    let mut session = None;
-    loop {
-        publish(&shared, step(&mut session));
-        thread::sleep(INTERVAL);
-    }
 }
 
 /// 执行一次检查：复用会话读取状态，月份推进时提升 CA；任何失败都丢弃会话，
 /// 下轮重新附加。
 fn step(session: &mut Option<Session>) -> Result<Snapshot> {
-    if session.is_none() {
-        *session = Some(Session::attach()?);
-    }
-    let result = session
-        .as_mut()
-        .expect("会话已在上面初始化")
-        .advance_month();
+    let active = match session {
+        Some(active) => active,
+        None => session.insert(Session::attach()?),
+    };
+    let result = active.advance_month();
     if result.is_err() {
         *session = None;
     }
@@ -53,14 +48,11 @@ fn step(session: &mut Option<Session>) -> Result<Snapshot> {
 /// 写入一次检查的结果；读取失败时替换为错误信息，只在错误内容变化时记录日志。
 fn publish(shared: &Shared, result: Result<Snapshot>) {
     let mut state = shared.lock().expect("结果锁不会中毒");
-    match result {
-        Ok(club) => *state = Ok(club),
-        Err(error) => {
-            let message = format!("{error:#}");
-            if state.as_ref().err() != Some(&message) {
-                log::warn!("读取俱乐部失败：{message}");
-            }
-            *state = Err(message);
+    let result = result.map_err(|error| format!("{error:#}"));
+    if let Err(message) = &result {
+        if state.as_ref().err() != Some(message) {
+            log::warn!("读取俱乐部失败：{message}");
         }
     }
+    *state = result;
 }
