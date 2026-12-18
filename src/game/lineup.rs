@@ -2,62 +2,60 @@
 
 use anyhow::Result;
 
+use super::POSITION_FIELDS;
 use crate::model::{Player, PositionTableRow};
-use crate::settings::{Settings, parse_team_positions};
+use crate::settings::{Settings, validate_team_positions};
 
 /// 判断球员是否熟悉指定位置。
 fn can_play(player: &Player, position: &str) -> bool {
     player.positions.split('/').any(|item| item == position)
 }
 
-/// 按球队位置设置选出每行球员：全部球员先按预期 CA 降序、预期 PA 降序、姓名升序排序；
-/// 依次处理各位置，先从剩余且能踢该位置的球员中取 `空位数 - 1` 名，
-/// 再从该位置剩余球员中取预期 PA 最高的一名。已选中的球员不再参与后续位置。
+/// 按球队位置设置选出每行球员：各位置独立筛选，球员可以出现在多个位置行；
+/// 对每个位置，从全部能踢该位置的球员中按预期 CA 降序、预期 PA 降序、姓名升序
+/// 取 `空位数 - 1` 名，再从该位置剩余球员中取预期 PA 最高的一名。
 pub(crate) fn build_position_table(
     players: &[Player],
     settings: &Settings,
 ) -> Result<Vec<PositionTableRow>> {
-    let formation = parse_team_positions(&settings.team_positions)?;
-    let mut remaining: Vec<&Player> = players.iter().collect();
-    remaining.sort_by(|a, b| {
-        b.expected_ca
-            .cmp(&a.expected_ca)
-            .then_with(|| b.expected_pa.cmp(&a.expected_pa))
-            .then_with(|| a.name.cmp(&b.name))
-    });
-    let mut rows = Vec::with_capacity(formation.len());
-    for (position, count) in formation {
+    validate_team_positions(&settings.team_positions)?;
+    let mut rows = Vec::new();
+    for &(_, position) in POSITION_FIELDS.iter() {
+        let count = settings.team_positions.get(position).copied().unwrap_or(0);
+        if count == 0 {
+            continue;
+        }
         let slots = if position == "GK" {
             2
         } else {
             usize::from(count) * 2 + 2
         };
-        let mut selected = Vec::with_capacity(slots);
-        for _ in 0..slots.saturating_sub(1) {
-            let Some(index) = remaining
-                .iter()
-                .position(|player| can_play(player, &position))
-            else {
-                break;
-            };
-            selected.push(remaining.remove(index).clone());
-        }
-        if let Some(index) = remaining
+        let mut eligible: Vec<&Player> = players
             .iter()
-            .enumerate()
-            .filter(|(_, player)| can_play(player, &position))
-            .max_by(|(_, a), (_, b)| {
-                a.expected_pa
-                    .cmp(&b.expected_pa)
-                    .then_with(|| a.expected_ca.cmp(&b.expected_ca))
-                    .then_with(|| b.name.cmp(&a.name))
-            })
-            .map(|(index, _)| index)
-        {
-            selected.push(remaining.remove(index).clone());
+            .filter(|player| can_play(player, position))
+            .collect();
+        eligible.sort_by(|a, b| {
+            b.expected_ca
+                .cmp(&a.expected_ca)
+                .then_with(|| b.expected_pa.cmp(&a.expected_pa))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        let primary_count = slots.saturating_sub(1);
+        let mut selected: Vec<Player> = eligible
+            .iter()
+            .take(primary_count)
+            .map(|player| (*player).clone())
+            .collect();
+        if let Some(best) = eligible.iter().skip(primary_count).max_by(|a, b| {
+            a.expected_pa
+                .cmp(&b.expected_pa)
+                .then_with(|| a.expected_ca.cmp(&b.expected_ca))
+                .then_with(|| b.name.cmp(&a.name))
+        }) {
+            selected.push((*best).clone());
         }
         rows.push(PositionTableRow {
-            position,
+            position: position.to_string(),
             slots,
             players: selected,
         });

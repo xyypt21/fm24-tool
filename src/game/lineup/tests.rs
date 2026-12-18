@@ -1,5 +1,7 @@
 //! 球队位置设置筛选的单元测试。
 
+use std::collections::BTreeMap;
+
 use super::*;
 
 fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
@@ -13,6 +15,13 @@ fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
         &Settings::default(),
     )
     .unwrap()
+}
+
+fn formation(counts: &[(&str, u8)]) -> BTreeMap<String, u8> {
+    counts
+        .iter()
+        .map(|&(position, count)| (position.to_string(), count))
+        .collect()
 }
 
 #[test]
@@ -36,16 +45,18 @@ fn default_position_table_has_expected_order_and_slots() {
             ("ST", 4),
         ]
     );
+    assert!(table.iter().all(|row| row.position != "SW"));
     assert!(table.iter().all(|row| row.players.is_empty()));
 }
 
 #[test]
 fn goalkeeper_always_has_two_slots() {
     let settings = Settings {
-        team_positions: "2GK,9ST".to_string(),
+        team_positions: formation(&[("GK", 2), ("ST", 9)]),
         ..Settings::default()
     };
     let table = build_position_table(&[], &settings).unwrap();
+    assert_eq!(table.len(), 2);
     assert_eq!(table[0].position, "GK");
     assert_eq!(table[0].slots, 2);
     assert_eq!(table[1].position, "ST");
@@ -68,12 +79,13 @@ fn goalkeeper_picks_by_expected_ca_then_highest_expected_pa() {
 }
 
 #[test]
-fn selected_player_is_removed_from_later_positions() {
+fn player_can_appear_in_multiple_positions() {
     let players = vec![player("多面手", "DC/DM", 120, 150, 24.0)];
     let table = build_position_table(&players, &Settings::default()).unwrap();
     let dc = table.iter().find(|row| row.position == "DC").unwrap();
     let dm = table.iter().find(|row| row.position == "DM").unwrap();
     assert_eq!(dc.players.len(), 1);
     assert_eq!(dc.players[0].name, "多面手");
-    assert!(dm.players.is_empty());
+    assert_eq!(dm.players.len(), 1);
+    assert_eq!(dm.players[0].name, "多面手");
 }

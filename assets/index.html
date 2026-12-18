@@ -29,9 +29,8 @@
     <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">90% 阈值年龄
       <input id="age-old" type="number" min="10" max="60" step="1" value="22" aria-label="90% 阈值年龄（低于此年龄 CA 阈值为 PA 的 90%）" style="width: 4.25rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
     </label>
-    <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">球队位置
-      <input id="team-positions" type="text" value="1GK,1DL,2DC,1DR,2DM,1AML,1AMC,1AMR,1ST" aria-label="球队位置（共 11 个位置，格式如 1GK,1DL,2DC）" style="width: 18rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
-    </label>
+    <span style="white-space: nowrap; font-weight: 400">球队位置</span>
+    <div id="team-positions" style="display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem"></div>
     <small id="settings-status" aria-live="polite"></small>
   </div>
   <div class="overflow-auto" style="max-height: 70vh">
@@ -42,12 +41,22 @@
       <tbody id="players"></tbody>
     </table>
   </div>
+  <h2>位置表</h2>
+  <div class="overflow-auto" style="max-height: 70vh">
+    <table class="striped">
+      <thead>
+        <tr><th>位置</th><th>空位数</th><th>球员</th></tr>
+      </thead>
+      <tbody id="position-table"></tbody>
+    </table>
+  </div>
 </main>
 <script>
   const clubEl = document.getElementById('club');
   const errorEl = document.getElementById('error');
   const summaryEl = document.getElementById('summary');
   const playersEl = document.getElementById('players');
+  const positionTableEl = document.getElementById('position-table');
   const maxAgeEl = document.getElementById('max-age');
   const caGainEl = document.getElementById('ca-gain');
   const ageYoungEl = document.getElementById('age-young');
@@ -55,6 +64,9 @@
   const ageOldEl = document.getElementById('age-old');
   const teamPositionsEl = document.getElementById('team-positions');
   const settingsStatusEl = document.getElementById('settings-status');
+  const TEAM_POSITIONS = ['GK', 'SW', 'DL', 'DC', 'DR', 'DM', 'ML', 'MC', 'MR', 'AML', 'AMC', 'AMR', 'ST', 'WBL', 'WBR'];
+  const DEFAULT_TEAM_POSITIONS = { GK: 1, SW: 0, DL: 1, DC: 2, DR: 1, DM: 2, ML: 0, MC: 0, MR: 0, AML: 1, AMC: 1, AMR: 1, ST: 1, WBL: 0, WBR: 0 };
+  const teamPositionInputs = new Map();
   let gameDate = '';
 
   function cell(text) {
@@ -82,6 +94,16 @@
     return players.length;
   }
 
+  function renderPositionTable(rows) {
+    positionTableEl.replaceChildren();
+    for (const row of rows) {
+      const players = (row.players || []).map((player) => player.name).join('、') || '-';
+      const tr = document.createElement('tr');
+      tr.append(cell(row.position), cell(row.slots), cell(players));
+      positionTableEl.append(tr);
+    }
+  }
+
   async function refresh() {
     try {
       const res = await fetch('/api/snapshot', { cache: 'no-store' });
@@ -91,6 +113,7 @@
         errorEl.textContent = '';
         gameDate = data.game_date || '';
         const count = renderPlayers(data.players || []);
+        renderPositionTable(data.position_table || []);
         const total = data.total_players ?? 0;
         const parts = [];
         if (gameDate) parts.push('游戏日期 ' + gameDate);
@@ -100,10 +123,18 @@
       } else {
         errorEl.textContent = data.error || '读取失败';
         summaryEl.textContent = '';
+        renderPositionTable([]);
       }
     } catch {
       errorEl.textContent = '连接失败';
       summaryEl.textContent = '';
+      renderPositionTable([]);
+    }
+  }
+
+  function applyTeamPositions(positions) {
+    for (const label of TEAM_POSITIONS) {
+      teamPositionInputs.get(label).value = positions && positions[label] !== undefined ? positions[label] : 0;
     }
   }
 
@@ -116,7 +147,7 @@
       ageYoungEl.value = data.age_young;
       ageMidEl.value = data.age_mid;
       ageOldEl.value = data.age_old;
-      teamPositionsEl.value = data.team_positions;
+      applyTeamPositions(data.team_positions);
     } catch {
       settingsStatusEl.textContent = '读取设置失败';
     }
@@ -143,6 +174,10 @@
     saving = true;
     savePending = false;
     const version = editVersion;
+    const team_positions = {};
+    for (const label of TEAM_POSITIONS) {
+      team_positions[label] = Number(teamPositionInputs.get(label).value);
+    }
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
@@ -153,7 +188,7 @@
           age_young: Number(ageYoungEl.value),
           age_mid: Number(ageMidEl.value),
           age_old: Number(ageOldEl.value),
-          team_positions: teamPositionsEl.value,
+          team_positions,
         }),
       });
       const data = await res.json();
@@ -167,7 +202,7 @@
         ageYoungEl.value = data.age_young;
         ageMidEl.value = data.age_mid;
         ageOldEl.value = data.age_old;
-        teamPositionsEl.value = data.team_positions;
+        applyTeamPositions(data.team_positions);
         settingsStatusEl.textContent = '已保存';
       }
     } catch {
@@ -181,7 +216,24 @@
     }
   }
 
-  for (const el of [maxAgeEl, caGainEl, ageYoungEl, ageMidEl, ageOldEl, teamPositionsEl]) {
+  for (const label of TEAM_POSITIONS) {
+    const wrapper = document.createElement('label');
+    wrapper.style.cssText = 'display: inline-flex; align-items: center; gap: .25rem; margin: 0; font-weight: 400; white-space: nowrap';
+    wrapper.append(label + '：');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = '11';
+    input.step = '1';
+    input.value = DEFAULT_TEAM_POSITIONS[label];
+    input.setAttribute('aria-label', label + ' 人数');
+    input.style.cssText = 'width: 3.5rem; margin: 0; padding: .15rem .3rem; font-size: .8rem; height: auto';
+    input.addEventListener('change', scheduleSave);
+    wrapper.append(input);
+    teamPositionsEl.append(wrapper);
+    teamPositionInputs.set(label, input);
+  }
+  for (const el of [maxAgeEl, caGainEl, ageYoungEl, ageMidEl, ageOldEl]) {
     el.addEventListener('change', scheduleSave);
   }
   loadSettings();

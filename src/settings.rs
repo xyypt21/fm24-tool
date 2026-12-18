@@ -1,11 +1,11 @@
 //! 用户设置：保存在 `%APPDATA%\fm24-tool\settings.json`。
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 
 use anyhow::{Result, anyhow, bail};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::game::POSITION_FIELDS;
 
@@ -23,8 +23,56 @@ pub(crate) struct Settings {
     pub(crate) age_old: u8,
     /// 每月 CA 提升量。
     pub(crate) ca_gain: u8,
-    /// 球队位置设置，如 `1GK,1DL,2DC,...`，位置总数必须为 11。
-    pub(crate) team_positions: String,
+    /// 球队位置人数：位置缩写 -> 人数，总人数必须为 11。
+    #[serde(
+        default = "build_default_team_positions",
+        deserialize_with = "deserialize_team_positions"
+    )]
+    pub(crate) team_positions: BTreeMap<String, u8>,
+}
+
+/// 默认球队位置人数：GK 1、DL 1、DC 2、DR 1、DM 2、AML 1、AMC 1、AMR 1、ST 1，其余为 0。
+fn build_default_team_positions() -> BTreeMap<String, u8> {
+    [
+        ("GK", 1),
+        ("SW", 0),
+        ("DL", 1),
+        ("DC", 2),
+        ("DR", 1),
+        ("DM", 2),
+        ("ML", 0),
+        ("MC", 0),
+        ("MR", 0),
+        ("AML", 1),
+        ("AMC", 1),
+        ("AMR", 1),
+        ("ST", 1),
+        ("WBL", 0),
+        ("WBR", 0),
+    ]
+    .into_iter()
+    .map(|(position, count)| (position.to_string(), count))
+    .collect()
+}
+
+/// 兼容旧版字符串格式 `1GK,1DL,...`，同时接受新版位置到人数的映射。
+fn deserialize_team_positions<'de, D>(
+    deserializer: D,
+) -> std::result::Result<BTreeMap<String, u8>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Input {
+        Map(BTreeMap<String, u8>),
+        Text(String),
+    }
+
+    match Input::deserialize(deserializer)? {
+        Input::Map(map) => Ok(map),
+        Input::Text(text) => parse_legacy_team_positions(&text).map_err(serde::de::Error::custom),
+    }
 }
 
 impl Default for Settings {
@@ -35,14 +83,14 @@ impl Default for Settings {
             age_mid: 20,
             age_old: 22,
             ca_gain: 1,
-            team_positions: "1GK,1DL,2DC,1DR,2DM,1AML,1AMC,1AMR,1ST".to_string(),
+            team_positions: build_default_team_positions(),
         }
     }
 }
 
 impl Settings {
     /// 设置值是否有效：四个年龄在 10-60 岁之间且按 70% ≤ 80% ≤ 90% ≤ 年龄上限排列，
-    /// 每月增量为 1-200，球队位置设置格式有效且位置总数为 11。
+    /// 每月增量为 1-200，球队位置设置只包含已知位置且总人数为 11。
     fn is_valid(&self) -> bool {
         (10..=60).contains(&self.age_young)
             && (10..=60).contains(&self.age_mid)
@@ -52,7 +100,7 @@ impl Settings {
             && self.age_mid <= self.age_old
             && self.age_old <= self.max_age
             && (1..=200).contains(&self.ca_gain)
-            && parse_team_positions(&self.team_positions).is_ok()
+            && validate_team_positions(&self.team_positions).is_ok()
     }
 
     /// 计算预期 CA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
@@ -89,12 +137,31 @@ impl Settings {
     }
 }
 
-/// 解析球队位置设置，如 `1GK,1DL,2DC`：每项为人数加位置缩写；
-/// 要求格式正确、位置缩写有效且不重复、总人数为 11。
-pub(crate) fn parse_team_positions(value: &str) -> Result<Vec<(String, u8)>> {
-    let mut entries = Vec::new();
+/// 校验球队位置人数：位置缩写必须有效，总人数必须为 11。
+pub(crate) fn validate_team_positions(positions: &BTreeMap<String, u8>) -> Result<()> {
+    let mut total = 0u16;
+    for (position, count) in positions {
+        if !POSITION_FIELDS
+            .iter()
+            .any(|&(_, label)| label == position.as_str())
+        {
+            bail!("未知的位置缩写：{position}");
+        }
+        total += u16::from(*count);
+    }
+    if total != 11 {
+        bail!("球队位置总数必须为 11，当前为 {total}");
+    }
+    Ok(())
+}
+
+/// 解析旧版字符串格式的球队位置设置（如 `1GK,2DC`），缺失的位置按 0 补齐。
+fn parse_legacy_team_positions(value: &str) -> Result<BTreeMap<String, u8>> {
+    let mut positions = build_default_team_positions();
+    for count in positions.values_mut() {
+        *count = 0;
+    }
     let mut seen = HashSet::new();
-    let mut total = 0usize;
     for part in value.split(',') {
         let part = part.trim();
         if part.is_empty() {
@@ -126,13 +193,10 @@ pub(crate) fn parse_team_positions(value: &str) -> Result<Vec<(String, u8)>> {
         if !seen.insert(position.clone()) {
             bail!("球队位置重复：{position}");
         }
-        total += usize::from(count);
-        entries.push((position, count));
+        positions.insert(position, count);
     }
-    if total != 11 {
-        bail!("球队位置总数必须为 11，当前为 {total}");
-    }
-    Ok(entries)
+    validate_team_positions(&positions)?;
+    Ok(positions)
 }
 
 /// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并返回默认设置。
