@@ -44,7 +44,8 @@ fn run(shared: Shared) {
     }
 }
 
-/// 执行一次检查：复用会话读取状态，月份推进时提升 CA；游戏退出后丢弃会话。
+/// 执行一次检查：复用会话读取状态，月份推进时提升 CA；任何失败都丢弃会话，
+/// 下轮重新附加。
 fn step(session: &mut Option<Session>) -> Result<(String, Vec<Player>, Date)> {
     if session.is_none() {
         *session = Some(Session::attach()?);
@@ -53,7 +54,7 @@ fn step(session: &mut Option<Session>) -> Result<(String, Vec<Player>, Date)> {
         .as_mut()
         .expect("会话已在上面初始化")
         .advance_month();
-    if result.is_err() && session.as_ref().is_some_and(|session| !session.is_alive()) {
+    if result.is_err() {
         *session = None;
     }
     result
