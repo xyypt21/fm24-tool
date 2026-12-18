@@ -5,7 +5,9 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 
 use super::date::{calendar_date, decimal_age};
-use super::memory::{lookup_schema_offset, read_bytes, read_pointer_vector, read_u16, read_u64, read_u8};
+use super::memory::{
+    lookup_schema_offset, read_bytes, read_pointer_vector, read_u8, read_u16, read_u64,
+};
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
 use crate::offsets::{
@@ -17,7 +19,7 @@ use crate::settings::Settings;
 use time::Date;
 
 /// 上游 schema 中的 15 个位置字段：字段键与显示缩写，顺序固定用于同熟悉度排序。
-const POSITION_FIELDS: [(&str, &str); 15] = [
+pub(crate) const POSITION_FIELDS: [(&str, &str); 15] = [
     ("pos_gk", "GK"),
     ("pos_sw", "SW"),
     ("pos_dl", "DL"),

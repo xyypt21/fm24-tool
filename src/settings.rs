@@ -1,10 +1,13 @@
 //! 用户设置：保存在 `%APPDATA%\fm24-tool\settings.json`。
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 
-use anyhow::Result;
+use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
+
+use crate::game::POSITION_FIELDS;
 
 /// 用户设置；以后增加设置项时直接加字段，旧文件缺失的字段读取时使用默认值。
 #[derive(Serialize, Deserialize)]
@@ -20,6 +23,8 @@ pub(crate) struct Settings {
     pub(crate) age_old: u8,
     /// 每月 CA 提升量。
     pub(crate) ca_gain: u8,
+    /// 球队位置设置，如 `1GK,1DL,2DC,...`，位置总数必须为 11。
+    pub(crate) team_positions: String,
 }
 
 impl Default for Settings {
@@ -30,13 +35,14 @@ impl Default for Settings {
             age_mid: 20,
             age_old: 22,
             ca_gain: 1,
+            team_positions: "1GK,1DL,2DC,1DR,2DM,1AML,1AMC,1AMR,1ST".to_string(),
         }
     }
 }
 
 impl Settings {
     /// 设置值是否有效：四个年龄在 10-60 岁之间且按 70% ≤ 80% ≤ 90% ≤ 年龄上限排列，
-    /// 每月增量为 1-200。
+    /// 每月增量为 1-200，球队位置设置格式有效且位置总数为 11。
     fn is_valid(&self) -> bool {
         (10..=60).contains(&self.age_young)
             && (10..=60).contains(&self.age_mid)
@@ -46,6 +52,7 @@ impl Settings {
             && self.age_mid <= self.age_old
             && self.age_old <= self.max_age
             && (1..=200).contains(&self.ca_gain)
+            && parse_team_positions(&self.team_positions).is_ok()
     }
 
     /// 计算预期 CA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
@@ -80,6 +87,52 @@ impl Settings {
         };
         (u32::from(pa) * percent / 100) as u16
     }
+}
+
+/// 解析球队位置设置，如 `1GK,1DL,2DC`：每项为人数加位置缩写；
+/// 要求格式正确、位置缩写有效且不重复、总人数为 11。
+pub(crate) fn parse_team_positions(value: &str) -> Result<Vec<(String, u8)>> {
+    let mut entries = Vec::new();
+    let mut seen = HashSet::new();
+    let mut total = 0usize;
+    for part in value.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            bail!("球队位置设置包含空项");
+        }
+        let split = part
+            .find(|c: char| !c.is_ascii_digit())
+            .ok_or_else(|| anyhow!("球队位置项缺少位置缩写：{part}"))?;
+        let (count_text, position_text) = part.split_at(split);
+        if count_text.is_empty() {
+            bail!("球队位置项缺少人数：{part}");
+        }
+        let count: u8 = count_text
+            .parse()
+            .map_err(|_| anyhow!("球队位置项人数无效：{part}"))?;
+        let position = position_text.trim().to_ascii_uppercase();
+        if position.is_empty() {
+            bail!("球队位置项缺少位置缩写：{part}");
+        }
+        if count == 0 {
+            bail!("球队位置项人数必须大于 0：{part}");
+        }
+        if !POSITION_FIELDS
+            .iter()
+            .any(|&(_, label)| label == position.as_str())
+        {
+            bail!("未知的位置缩写：{position}");
+        }
+        if !seen.insert(position.clone()) {
+            bail!("球队位置重复：{position}");
+        }
+        total += usize::from(count);
+        entries.push((position, count));
+    }
+    if total != 11 {
+        bail!("球队位置总数必须为 11，当前为 {total}");
+    }
+    Ok(entries)
 }
 
 /// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并返回默认设置。

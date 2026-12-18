@@ -2,16 +2,21 @@
 
 mod date;
 mod growth;
+mod lineup;
 mod manager;
 mod memory;
 mod squad;
+
+pub(crate) use squad::POSITION_FIELDS;
+
+use std::collections::HashMap;
 
 use anyhow::{Result, anyhow};
 use log::{info, warn};
 use time::Date;
 
 use crate::game_version::GameVersion;
-use crate::model::Snapshot;
+use crate::model::{Player, Snapshot};
 use crate::process::FmProcess;
 use crate::settings::Settings;
 
@@ -62,7 +67,7 @@ impl Session {
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
-        let (name, players) = manager::read_controlled_club(&self.fm, game_date, settings)?;
+        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date, settings)?;
         let total_players = players.len();
         let mut preview = growth::preview_players(&players, settings.ca_gain);
 
@@ -74,10 +79,12 @@ impl Session {
             );
             self.last_save = save;
             self.last_game_date = game_date;
+            let position_table = lineup::build_position_table(&players, settings)?;
             return Ok(Snapshot {
                 name,
                 players: preview,
                 total_players,
+                position_table,
                 game_date,
             });
         }
@@ -87,12 +94,22 @@ impl Session {
             &mut preview,
             game_date,
             &mut self.last_game_date,
-            settings.ca_gain,
+            settings,
         )?;
+        // 跨月时预览球员的 CA 已在内存中提升，把提升后的数据同步回全部球员再生成位置表。
+        let raised: HashMap<u64, &Player> =
+            preview.iter().map(|player| (player.addr, player)).collect();
+        for player in &mut players {
+            if let Some(updated) = raised.get(&player.addr) {
+                *player = (*updated).clone();
+            }
+        }
+        let position_table = lineup::build_position_table(&players, settings)?;
         Ok(Snapshot {
             name,
             players: preview,
             total_players,
+            position_table,
             game_date,
         })
     }

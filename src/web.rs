@@ -54,6 +54,7 @@ fn format_state_json(shared: &Shared) -> String {
             "game_date": format_date(club.game_date),
             "total_players": club.total_players,
             "players": &club.players,
+            "position_table": &club.position_table,
             "error": null,
         }),
         Err(error) => serde_json::json!({
@@ -62,6 +63,7 @@ fn format_state_json(shared: &Shared) -> String {
             "game_date": "",
             "total_players": 0,
             "players": [],
+            "position_table": [],
             "error": error,
         }),
     }

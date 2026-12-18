@@ -38,28 +38,38 @@ fn calculate_ca_limit_follows_age_bands() {
 
 #[test]
 fn raise_ca_caps_at_age_threshold() {
+    let default = Settings::default();
+    let gain5 = Settings {
+        ca_gain: 5,
+        ..Settings::default()
+    };
+    let zero_settings = Settings {
+        ca_gain: 0,
+        ..Settings::default()
+    };
+
     let mut youngest = player(94, 137, 17.0);
     assert_eq!(youngest.ca_limit, 95);
-    assert_eq!(youngest.raise_ca(5), Some(95));
-    assert_eq!(youngest.raise_ca(1), None);
+    assert_eq!(youngest.raise_ca(&gain5), Some(95));
+    assert_eq!(youngest.raise_ca(&default), None);
 
     let mut young = player(108, 137, 18.0);
     assert_eq!(young.ca_limit, 109);
-    assert_eq!(young.raise_ca(5), Some(109));
-    assert_eq!(young.raise_ca(1), None);
+    assert_eq!(young.raise_ca(&gain5), Some(109));
+    assert_eq!(young.raise_ca(&default), None);
 
     let mut older = player(122, 137, 21.9);
     assert_eq!(older.ca_limit, 123);
-    assert_eq!(older.raise_ca(5), Some(123));
-    assert_eq!(older.raise_ca(1), None);
+    assert_eq!(older.raise_ca(&gain5), Some(123));
+    assert_eq!(older.raise_ca(&default), None);
 
     let mut adult = player(136, 137, 22.0);
     assert_eq!(adult.ca_limit, 137);
-    assert_eq!(adult.raise_ca(5), Some(137));
-    assert_eq!(adult.raise_ca(1), None);
+    assert_eq!(adult.raise_ca(&gain5), Some(137));
+    assert_eq!(adult.raise_ca(&default), None);
 
     let mut zero_gain = player(100, 137, 20.0);
-    assert_eq!(zero_gain.raise_ca(0), None);
+    assert_eq!(zero_gain.raise_ca(&zero_settings), None);
     assert_eq!(zero_gain.ca, 100);
 }
 
@@ -137,10 +147,21 @@ fn expected_pa_projects_growth_up_to_three_years_and_pa() {
 }
 
 #[test]
+fn raising_ca_updates_expected_values() {
+    let settings = Settings::default();
+    let mut young = player(100, 150, 20.0);
+    assert_eq!(young.expected_ca, 112);
+    assert_eq!(young.expected_pa, 136);
+    assert_eq!(young.raise_ca(&settings), Some(101));
+    assert_eq!(young.expected_ca, 113);
+    assert_eq!(young.expected_pa, 137);
+}
+
+#[test]
 fn raise_ca_stops_at_max_age() {
     let mut veteran = player(100, 150, 24.0);
     assert_eq!(veteran.ca_limit, 100);
-    assert_eq!(veteran.raise_ca(1), None);
+    assert_eq!(veteran.raise_ca(&Settings::default()), None);
     assert_eq!(veteran.ca, 100);
 }
 
@@ -152,6 +173,7 @@ fn custom_age_thresholds_are_used() {
         age_mid: 17,
         age_old: 19,
         ca_gain: 3,
+        ..Settings::default()
     };
     let cases = [
         (14.9, 105), // 70% of 150
@@ -161,9 +183,16 @@ fn custom_age_thresholds_are_used() {
         (20.0, 104), // 年龄上限及以上：阈值为当前 CA
     ];
     for (age, limit) in cases {
-        let current =
-            Player::new(0, "测试球员".to_string(), "ST".to_string(), 104, 150, age, &settings)
-                .unwrap();
+        let current = Player::new(
+            0,
+            "测试球员".to_string(),
+            "ST".to_string(),
+            104,
+            150,
+            age,
+            &settings,
+        )
+        .unwrap();
         assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
     }
 
@@ -177,6 +206,6 @@ fn custom_age_thresholds_are_used() {
         &settings,
     )
     .unwrap();
-    assert_eq!(youngest.raise_ca(settings.ca_gain), Some(105));
-    assert_eq!(youngest.raise_ca(settings.ca_gain), None);
+    assert_eq!(youngest.raise_ca(&settings), Some(105));
+    assert_eq!(youngest.raise_ca(&settings), None);
 }

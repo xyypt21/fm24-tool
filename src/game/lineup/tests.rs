@@ -1,0 +1,79 @@
+//! 球队位置设置筛选的单元测试。
+
+use super::*;
+
+fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
+    Player::new(
+        0,
+        name.to_string(),
+        positions.to_string(),
+        ca,
+        pa,
+        age,
+        &Settings::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn default_position_table_has_expected_order_and_slots() {
+    let table = build_position_table(&[], &Settings::default()).unwrap();
+    let summary: Vec<(&str, usize)> = table
+        .iter()
+        .map(|row| (row.position.as_str(), row.slots))
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("GK", 2),
+            ("DL", 4),
+            ("DC", 6),
+            ("DR", 4),
+            ("DM", 6),
+            ("AML", 4),
+            ("AMC", 4),
+            ("AMR", 4),
+            ("ST", 4),
+        ]
+    );
+    assert!(table.iter().all(|row| row.players.is_empty()));
+}
+
+#[test]
+fn goalkeeper_always_has_two_slots() {
+    let settings = Settings {
+        team_positions: "2GK,9ST".to_string(),
+        ..Settings::default()
+    };
+    let table = build_position_table(&[], &settings).unwrap();
+    assert_eq!(table[0].position, "GK");
+    assert_eq!(table[0].slots, 2);
+    assert_eq!(table[1].position, "ST");
+    assert_eq!(table[1].slots, 20);
+}
+
+#[test]
+fn goalkeeper_picks_by_expected_ca_then_highest_expected_pa() {
+    let players = vec![
+        player("GK潜质", "GK", 100, 150, 23.0), // 预期 CA 112，预期 PA 136
+        player("GK稳定", "GK", 100, 120, 23.0), // 预期 CA 112，预期 PA 120
+        player("GK年轻", "GK", 90, 150, 20.0),  // 预期 CA 102，预期 PA 126
+        player("GK老将", "GK", 110, 150, 24.0), // 预期 CA 110，预期 PA 110
+        player("ST天才", "ST", 140, 200, 15.0), // 不能被选入门将位置
+    ];
+    let table = build_position_table(&players, &Settings::default()).unwrap();
+    let gk = table.iter().find(|row| row.position == "GK").unwrap();
+    let names: Vec<&str> = gk.players.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, vec!["GK潜质", "GK年轻"]);
+}
+
+#[test]
+fn selected_player_is_removed_from_later_positions() {
+    let players = vec![player("多面手", "DC/DM", 120, 150, 24.0)];
+    let table = build_position_table(&players, &Settings::default()).unwrap();
+    let dc = table.iter().find(|row| row.position == "DC").unwrap();
+    let dm = table.iter().find(|row| row.position == "DM").unwrap();
+    assert_eq!(dc.players.len(), 1);
+    assert_eq!(dc.players[0].name, "多面手");
+    assert!(dm.players.is_empty());
+}

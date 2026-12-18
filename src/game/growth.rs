@@ -8,6 +8,7 @@ use super::date::month_advanced;
 use super::memory::{lookup_schema_offset, read_u16};
 use crate::model::{Player, sort_players};
 use crate::process::FmProcess;
+use crate::settings::Settings;
 
 /// 筛选当前能够按每月增量提升 CA 且提升后不超过阈值的球员，
 /// 保留游戏内实际 CA，不修改 CA 也不写入游戏内存。
@@ -19,9 +20,7 @@ pub(super) fn preview_players(players: &[Player], ca_gain: u8) -> Vec<Player> {
     }
     let mut preview: Vec<Player> = players
         .iter()
-        .filter(|player| {
-            u32::from(player.ca) + u32::from(ca_gain) <= u32::from(player.ca_limit)
-        })
+        .filter(|player| u32::from(player.ca) + u32::from(ca_gain) <= u32::from(player.ca_limit))
         .cloned()
         .collect();
     sort_players(&mut preview);
@@ -36,7 +35,7 @@ pub(super) fn raise_ca_on_new_month(
     preview: &mut [Player],
     date: Date,
     last_game_date: &mut Date,
-    ca_gain: u8,
+    settings: &Settings,
 ) -> Result<()> {
     let previous = *last_game_date;
     let advance = month_advanced(previous, date)?;
@@ -46,16 +45,17 @@ pub(super) fn raise_ca_on_new_month(
     }
 
     for player in preview.iter_mut() {
-        let _ = player.raise_ca(ca_gain);
+        let _ = player.raise_ca(settings);
     }
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
     let raised = write_players_ca(fm, preview, ca_offset)?;
     info!(
-        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +{ca_gain}",
+        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +{}",
         previous.year(),
         previous.month() as u8,
         date.year(),
-        date.month() as u8
+        date.month() as u8,
+        settings.ca_gain
     );
     sort_players(preview);
     Ok(())
@@ -68,10 +68,16 @@ fn write_players_ca(fm: &FmProcess, players: &[Player], ca_offset: u64) -> Resul
         let addr = player.addr + ca_offset;
         let ca = player.ca;
         fm.write_bytes(addr, &ca.to_le_bytes()).map_err(|e| {
-            anyhow!("已提升 {written} 名球员后，球员 {} 的 CA 写入失败：{e}", player.name)
+            anyhow!(
+                "已提升 {written} 名球员后，球员 {} 的 CA 写入失败：{e}",
+                player.name
+            )
         })?;
         let actual = read_u16(fm, addr).map_err(|e| {
-            anyhow!("已提升 {written} 名球员后，球员 {} 的 CA 回读失败：{e}", player.name)
+            anyhow!(
+                "已提升 {written} 名球员后，球员 {} 的 CA 回读失败：{e}",
+                player.name
+            )
         })?;
         if actual != ca {
             bail!(

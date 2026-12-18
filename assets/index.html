@@ -29,6 +29,9 @@
     <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">90% 阈值年龄
       <input id="age-old" type="number" min="10" max="60" step="1" value="22" aria-label="90% 阈值年龄（低于此年龄 CA 阈值为 PA 的 90%）" style="width: 4.25rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
     </label>
+    <label style="display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-weight: 400; white-space: nowrap">球队位置
+      <input id="team-positions" type="text" value="1GK,1DL,2DC,1DR,2DM,1AML,1AMC,1AMR,1ST" aria-label="球队位置（共 11 个位置，格式如 1GK,1DL,2DC）" style="width: 18rem; margin: 0; padding: .2rem .35rem; font-size: .8rem; height: auto">
+    </label>
     <small id="settings-status" aria-live="polite"></small>
   </div>
   <div class="overflow-auto" style="max-height: 70vh">
@@ -50,6 +53,7 @@
   const ageYoungEl = document.getElementById('age-young');
   const ageMidEl = document.getElementById('age-mid');
   const ageOldEl = document.getElementById('age-old');
+  const teamPositionsEl = document.getElementById('team-positions');
   const settingsStatusEl = document.getElementById('settings-status');
   let gameDate = '';
 
@@ -112,6 +116,7 @@
       ageYoungEl.value = data.age_young;
       ageMidEl.value = data.age_mid;
       ageOldEl.value = data.age_old;
+      teamPositionsEl.value = data.team_positions;
     } catch {
       settingsStatusEl.textContent = '读取设置失败';
     }
@@ -148,6 +153,7 @@
           age_young: Number(ageYoungEl.value),
           age_mid: Number(ageMidEl.value),
           age_old: Number(ageOldEl.value),
+          team_positions: teamPositionsEl.value,
         }),
       });
       const data = await res.json();
@@ -161,6 +167,7 @@
         ageYoungEl.value = data.age_young;
         ageMidEl.value = data.age_mid;
         ageOldEl.value = data.age_old;
+        teamPositionsEl.value = data.team_positions;
         settingsStatusEl.textContent = '已保存';
       }
     } catch {
@@ -174,7 +181,7 @@
     }
   }
 
-  for (const el of [maxAgeEl, caGainEl, ageYoungEl, ageMidEl, ageOldEl]) {
+  for (const el of [maxAgeEl, caGainEl, ageYoungEl, ageMidEl, ageOldEl, teamPositionsEl]) {
     el.addEventListener('change', scheduleSave);
   }
   loadSettings();

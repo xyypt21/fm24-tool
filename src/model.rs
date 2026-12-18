@@ -46,9 +46,8 @@ impl Player {
         if !(10.0..=60.0).contains(&age) {
             bail!("球员 {name} 年龄超出范围：{age:.1}");
         }
-        let expected_ca = settings.calculate_expected_ca(age, ca);
-        let ca_limit = settings.calculate_ca_limit(age, ca, pa);
-        let expected_pa = settings.calculate_expected_pa(age, ca, pa);
+        let (expected_ca, ca_limit, expected_pa) =
+            Self::calculate_derived_values(age, ca, pa, settings);
         Ok(Self {
             addr,
             name,
@@ -62,8 +61,24 @@ impl Player {
         })
     }
 
-    /// 按 `ca_gain` 提升 CA，但不超过 CA 阈值；增量为 0 或已达到阈值时不提升并返回 `None`。
-    pub(crate) fn raise_ca(&mut self, ca_gain: u8) -> Option<u16> {
+    /// 计算预期 CA、CA 阈值与预期 PA。
+    fn calculate_derived_values(
+        age: f64,
+        ca: u16,
+        pa: u16,
+        settings: &Settings,
+    ) -> (u16, u16, u16) {
+        (
+            settings.calculate_expected_ca(age, ca),
+            settings.calculate_ca_limit(age, ca, pa),
+            settings.calculate_expected_pa(age, ca, pa),
+        )
+    }
+
+    /// 按设置的每月增量提升 CA，但不超过 CA 阈值；增量为 0 或已达到阈值时不提升并返回 `None`。
+    /// 提升后重新计算预期 CA、CA 阈值与预期 PA。
+    pub(crate) fn raise_ca(&mut self, settings: &Settings) -> Option<u16> {
+        let ca_gain = settings.ca_gain;
         if ca_gain == 0 || self.ca >= self.ca_limit {
             return None;
         }
@@ -71,15 +86,30 @@ impl Player {
             .ca
             .saturating_add(u16::from(ca_gain))
             .min(self.ca_limit);
+        let (expected_ca, ca_limit, expected_pa) =
+            Self::calculate_derived_values(self.age, self.ca, self.pa, settings);
+        self.expected_ca = expected_ca;
+        self.ca_limit = ca_limit;
+        self.expected_pa = expected_pa;
         Some(self.ca)
     }
 }
 
-/// 所控俱乐部某一时刻的状态快照：名称、可提升球员（游戏内实际 CA）、全部球员总数及当前游戏日期。
+/// 球队位置表的一行：位置、空位数及选中的球员。
+#[derive(Clone, Serialize)]
+pub(crate) struct PositionTableRow {
+    pub(crate) position: String,
+    pub(crate) slots: usize,
+    pub(crate) players: Vec<Player>,
+}
+
+/// 所控俱乐部某一时刻的状态快照：名称、可提升球员（游戏内实际 CA）、全部球员总数、
+/// 球队位置表及当前游戏日期。
 pub(crate) struct Snapshot {
     pub(crate) name: String,
     pub(crate) players: Vec<Player>,
     pub(crate) total_players: usize,
+    pub(crate) position_table: Vec<PositionTableRow>,
     pub(crate) game_date: Date,
 }
 
