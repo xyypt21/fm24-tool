@@ -34,7 +34,7 @@
   <div class="overflow-auto" style="max-height: 70vh">
     <table class="striped">
       <thead>
-        <tr><th>姓名</th><th>位置</th><th>年龄</th><th>CA</th><th>阈值</th><th>PA</th><th>预期PA</th></tr>
+        <tr><th>姓名</th><th>位置</th><th>年龄</th><th>CA</th><th>预期CA</th><th>阈值</th><th>PA</th><th>预期PA</th></tr>
       </thead>
       <tbody id="players"></tbody>
     </table>
@@ -68,6 +68,7 @@
         cell(player.positions || '-'),
         cell(player.age.toFixed(1)),
         cell(player.ca),
+        cell(player.expected_ca),
         cell(player.ca_limit),
         cell(player.pa),
         cell(player.expected_pa),
