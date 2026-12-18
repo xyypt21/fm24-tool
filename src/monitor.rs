@@ -20,11 +20,11 @@ pub(crate) type Shared = Arc<Mutex<Result<Snapshot, String>>>;
 /// 启动后台监视线程，返回共享的读取结果。
 pub(crate) fn start() -> Shared {
     let shared = Arc::new(Mutex::new(Err("正在读取…".to_string())));
-    let state = Arc::clone(&shared);
+    let worker = Arc::clone(&shared);
     thread::spawn(move || {
         let mut session = None;
         loop {
-            publish(&state, refresh_session(&mut session));
+            publish(&worker, refresh_session(&mut session));
             thread::sleep(INTERVAL);
         }
     });
@@ -45,12 +45,12 @@ fn refresh_session(session: &mut Option<Session>) -> Result<Snapshot> {
 
 /// 写入一次检查的结果；读取失败时替换为错误信息，只在错误内容变化时记录日志。
 fn publish(shared: &Shared, result: Result<Snapshot>) {
-    let mut state = shared.lock().expect("结果锁不会中毒");
     let result = result.map_err(|error| format!("{error:#}"));
+    let mut latest = shared.lock().expect("结果锁不会中毒");
     if let Err(message) = &result {
-        if state.as_ref().err() != Some(message) {
+        if latest.as_ref().err() != Some(message) {
             log::warn!("读取俱乐部失败：{message}");
         }
     }
-    *state = result;
+    *latest = result;
 }
