@@ -15,9 +15,11 @@ pub(crate) struct Player {
     pub(crate) name: String,
     pub(crate) positions: String,
     pub(crate) ca: u16,
-    pa: u16,
+    pub(crate) pa: u16,
     /// 当前年龄对应的 CA 阈值，CA 提升不超过该值。
     pub(crate) ca_limit: u16,
+    /// 按剩余成长年数（最多 3 年）估算的预期 PA，不超过 PA。
+    pub(crate) expected_pa: u16,
     age: f64,
 }
 
@@ -43,6 +45,7 @@ impl Player {
             bail!("球员 {name} 年龄超出范围：{age:.1}");
         }
         let ca_limit = settings.calculate_ca_limit(age, ca, pa);
+        let expected_pa = settings.calculate_expected_pa(age, ca, pa);
         Ok(Self {
             addr,
             name,
@@ -50,6 +53,7 @@ impl Player {
             ca,
             pa,
             ca_limit,
+            expected_pa,
             age,
         })
     }

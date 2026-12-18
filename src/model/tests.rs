@@ -64,6 +64,34 @@ fn raise_ca_caps_at_age_threshold() {
 }
 
 #[test]
+fn expected_pa_projects_growth_up_to_three_years_and_pa() {
+    let settings = Settings::default();
+    let cases = [
+        (24.0, 100, 150, 100), // 达到年龄上限：预期 PA 为当前 CA
+        (25.5, 100, 150, 100),
+        (23.0, 100, 150, 112), // 剩余 1 年：100 + 1 * 12 * 1
+        (17.0, 100, 200, 136), // 剩余年数最多按 3 年：100 + 3 * 12 * 1
+        (17.0, 100, 120, 120), // 不超过 PA
+    ];
+    for (age, ca, pa, expected) in cases {
+        let current = Player::new(
+            0,
+            "测试球员".to_string(),
+            "ST".to_string(),
+            ca,
+            pa,
+            age,
+            &settings,
+        )
+        .unwrap();
+        assert_eq!(
+            current.expected_pa, expected,
+            "年龄 {age} 的预期 PA 应为 {expected}"
+        );
+    }
+}
+
+#[test]
 fn raise_ca_stops_at_max_age() {
     let mut veteran = player(100, 150, 24.0);
     assert_eq!(veteran.ca_limit, 100);
