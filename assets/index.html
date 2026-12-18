@@ -5,29 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FM24 当前俱乐部</title>
 <style>
-  :root { color-scheme: light dark; }
-  * { box-sizing: border-box; }
   body {
-    margin: 0;
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 1rem;
     font-family: system-ui, "Microsoft YaHei", sans-serif;
-    background: #0f172a;
-    color: #e2e8f0;
   }
-  main { width: min(100%, 820px); padding: 2rem 1.25rem 3rem; }
-  header { text-align: center; }
-  #club { font-size: clamp(1.8rem, 6vw, 3rem); font-weight: 700; word-break: break-all; }
-  #error { color: #f87171; font-size: 1rem; min-height: 1.5rem; margin-top: 1rem; text-align: center; }
-  #summary { color: #64748b; font-size: .85rem; margin: 1.75rem 0 .75rem; text-align: center; }
-  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  th, td { padding: .55rem .75rem; text-align: left; border-bottom: 1px solid #1e293b; }
-  th { color: #94a3b8; font-weight: 500; font-size: .85rem; }
-  th.num, td.num { text-align: right; width: 5rem; font-variant-numeric: tabular-nums; }
-  tbody tr:hover { background: #1e293b; }
-  td.ca { color: #4ade80; font-weight: 600; }
-  td.pa { color: #60a5fa; }
+  header, #summary { text-align: center; }
+  #club { font-size: 2rem; font-weight: bold; }
+  #error { color: red; min-height: 1.5em; }
+  #summary { color: gray; font-size: .9rem; margin: 1rem 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .5rem; border-bottom: 1px solid #ddd; text-align: left; }
+  .num { text-align: right; }
+  .ca { color: green; font-weight: bold; }
+  .pa { color: blue; }
 </style>
 </head>
 <body>
