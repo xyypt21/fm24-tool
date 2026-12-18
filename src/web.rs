@@ -84,12 +84,15 @@ fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) 
             return format_error_json(StatusCode(400), format!("请求格式无效：{error}"));
         }
     };
-    if let Err(error) = settings::save_max_age(input.max_age) {
-        return format_error_json(StatusCode(400), format!("{error:#}"));
-    }
+    let max_age = match settings::save_max_age(input.max_age) {
+        Ok(max_age) => max_age,
+        Err(error) => {
+            return format_error_json(StatusCode(400), format!("{error:#}"));
+        }
+    };
     (
         StatusCode(200),
-        serde_json::json!({ "ok": true, "max_age": input.max_age }).to_string(),
+        serde_json::json!({ "ok": true, "max_age": max_age }).to_string(),
     )
 }
 
