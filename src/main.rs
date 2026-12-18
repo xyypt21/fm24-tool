@@ -4,10 +4,10 @@
 //! 上游 fm-editor 源码通过 git submodule `upstream/fm-editor` 提供，
 //! 这里用 `#[path]` 原样引入，不修改上游文件。
 
+mod game;
 mod model;
 mod monitor;
 mod offsets;
-mod reader;
 mod upstream;
 mod web;
 
@@ -19,7 +19,7 @@ pub use upstream::{
     staff,
 };
 
-pub(crate) use reader::Session;
+pub(crate) use game::Session;
 
 use log::error;
 

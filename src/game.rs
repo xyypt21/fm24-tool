@@ -5,7 +5,7 @@ mod growth;
 mod manager;
 mod month;
 mod pointer;
-mod save;
+mod reload;
 mod squad;
 
 use anyhow::{Result, anyhow};
@@ -22,7 +22,7 @@ pub(crate) struct Session {
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Option<Date>,
     /// 上次观察到的存档标识，用于检测是否读档。
-    last_save: Option<save::SaveMark>,
+    last_save: Option<reload::SaveMark>,
 }
 
 impl Session {
@@ -65,7 +65,7 @@ impl Session {
     /// 若检测到读档（读档次数变化），先重置月份基准，
     /// 本次不提升 CA，等新档进入下一个月才提升。
     pub(crate) fn advance_month(&mut self) -> Result<(String, Vec<Player>, Date)> {
-        if let Some(current) = save::read_save_mark(&self.fm) {
+        if let Some(current) = reload::read_save_mark(&self.fm) {
             if let Some(previous) = self.last_save.filter(|previous| *previous != current) {
                 info!(
                     "检测到读档：读档次数 {} -> {}，重置月份基准",
