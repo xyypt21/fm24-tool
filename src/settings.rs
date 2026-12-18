@@ -74,13 +74,17 @@ pub(crate) fn read_settings() -> Settings {
         .filter(Settings::is_valid);
     match stored {
         Some(settings) => settings,
-        None => write_settings(Settings::default()),
+        None => {
+            log::warn!("设置文件缺失或无效，已恢复默认值");
+            write_settings(Settings::default())
+        }
     }
 }
 
 /// 保存设置；值无效或写入失败时用默认值重新生成并返回实际生效的设置。
 pub(crate) fn write_settings(mut settings: Settings) -> Settings {
     if !settings.is_valid() {
+        log::warn!("设置值无效，已恢复默认值");
         settings = Settings::default();
     }
     for _ in 0..=1 {
@@ -95,7 +99,7 @@ pub(crate) fn write_settings(mut settings: Settings) -> Settings {
         match result {
             Ok(()) => return settings,
             Err(error) => {
-                log::warn!("写入设置失败：{error:#}");
+                log::warn!("写入设置失败，已恢复默认值：{error:#}");
                 settings = Settings::default();
             }
         }

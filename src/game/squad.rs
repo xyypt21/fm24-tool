@@ -73,7 +73,7 @@ fn read_team_players(
         .map_err(|e| anyhow!("球员 0x{addr:X} 生日无效：{e}"))?;
         let age =
             decimal_age(dob, today).map_err(|e| anyhow!("球员 0x{addr:X} 年龄计算失败：{e}"))?;
-        players.push(Player::new(addr, shift, name, ca, pa, age, settings)?);
+        players.push(Player::new(addr, name, ca, pa, age, settings)?);
     }
     Ok(players)
 }

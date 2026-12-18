@@ -57,6 +57,6 @@ pub(crate) const PLAYER_COACH_SHIFT: u64 = 0xF0;
 // ---------------------------------------------------------------------------
 
 /// fm.exe 内指向存档对象的静态指针偏移。
-pub(crate) const SAVEGAME_ID_RVA: u64 = 0x63659C0;
+pub(crate) const SAVEGAME_OBJECT_RVA: u64 = 0x63659C0;
 /// 存档对象内读档次数的偏移，每次读档加 1（JSON 中名为 session_nonce_off）。
 pub(crate) const SAVEGAME_LOADS_OFF: u64 = 0xA0;

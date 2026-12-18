@@ -62,23 +62,25 @@ fn age_uses_birthday_progress() {
 }
 
 #[test]
-fn dates_after_february_shift_with_leap_years() {
-    let date = |year, ordinal| Date::from_ordinal_date(year, ordinal).unwrap();
-    // 2000（闰年）3 月 1 日是第 61 天，2025（平年）3 月 1 日是第 60 天。
-    // 按天数差算是 364 天，截断后为 24.9（还差一天满 25）。
-    assert_eq!(decimal_age(date(2000, 61), date(2025, 60)).unwrap(), 24.9);
-    // 2001（平年）3 月 1 日是第 60 天，2024（闰年）3 月 1 日是第 61 天。
-    assert_eq!(decimal_age(date(2001, 60), date(2024, 61)).unwrap(), 23.0);
+fn age_uses_exact_calendar_year_length() {
+    let date = |year, month, day| {
+        Date::from_calendar_date(year, time::Month::try_from(month).unwrap(), day).unwrap()
+    };
+    // 出生 2000-03-01，2025-03-01 满 25 岁，不受闰年天数影响。
+    assert_eq!(decimal_age(date(2000, 3, 1), date(2025, 3, 1)).unwrap(), 25.0);
+    // 出生 2001-03-01，2024-03-01 满 23 岁。
+    assert_eq!(decimal_age(date(2001, 3, 1), date(2024, 3, 1)).unwrap(), 23.0);
 }
 
 #[test]
 fn leap_day_and_year_end_are_handled() {
     let date = |year, ordinal| Date::from_ordinal_date(year, ordinal).unwrap();
-    // 2 月 29 日出生，非闰年 3 月 1 日满 25 岁。
+    // 2 月 29 日出生：非闰年 2 月 28 日仍为 24.9，3 月 1 日满 25 岁，闰年当天满 24 岁。
+    assert_eq!(decimal_age(date(2000, 60), date(2025, 59)).unwrap(), 24.9);
     assert_eq!(decimal_age(date(2000, 60), date(2025, 60)).unwrap(), 25.0);
-    // 闰年 12 月 31 日（年内第 366 天）对非闰年 12 月 31 日（第 365 天），
-    // 按天数差算是 364 天，截断后为 24.9。
-    assert_eq!(decimal_age(date(2000, 366), date(2025, 365)).unwrap(), 24.9);
+    assert_eq!(decimal_age(date(2000, 60), date(2024, 60)).unwrap(), 24.0);
+    // 闰年 12 月 31 日出生，非闰年 12 月 31 日满 25 岁。
+    assert_eq!(decimal_age(date(2000, 366), date(2025, 365)).unwrap(), 25.0);
 }
 
 #[test]

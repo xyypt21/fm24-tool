@@ -49,8 +49,12 @@ fn raise_players_ca(
 ) -> Result<usize> {
     let mut raised = 0;
     for player in players {
-        if raise_player_ca(fm, player, ca_offset, ca_gain)? {
-            raised += 1;
+        match raise_player_ca(fm, player, ca_offset, ca_gain) {
+            Ok(true) => raised += 1,
+            Ok(false) => {}
+            Err(error) => {
+                return Err(error.context(format!("已提升 {raised} 名球员后 CA 提升失败")));
+            }
         }
     }
     Ok(raised)

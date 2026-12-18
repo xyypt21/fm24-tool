@@ -12,10 +12,6 @@ pub(crate) struct Player {
     /// 仅用于内部去重，不输出到接口。
     #[serde(skip)]
     pub(crate) addr: u64,
-    /// 人员信息块偏移（普通球员 0，球员兼职员 `0xF0`），保留给后续字段读取。
-    #[serde(skip)]
-    #[allow(dead_code)]
-    pub(crate) person_shift: u64,
     pub(crate) name: String,
     ca: u16,
     pa: u16,
@@ -29,7 +25,6 @@ impl Player {
     /// 同时按年龄与 PA 计算并记录 CA 阈值。
     pub(crate) fn new(
         addr: u64,
-        person_shift: u64,
         name: String,
         ca: u16,
         pa: u16,
@@ -48,7 +43,6 @@ impl Player {
         let ca_limit = settings.calculate_ca_limit(age, ca, pa);
         Ok(Self {
             addr,
-            person_shift,
             name,
             ca,
             pa,

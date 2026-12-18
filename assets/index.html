@@ -114,8 +114,27 @@
     }
   }
 
-  async function saveSettings() {
+  let saveTimer = null;
+  let saving = false;
+  let savePending = false;
+  let editVersion = 0;
+
+  function scheduleSave() {
+    editVersion += 1;
     settingsStatusEl.textContent = '';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveSettings, 300);
+  }
+
+  async function saveSettings() {
+    clearTimeout(saveTimer);
+    if (saving) {
+      savePending = true;
+      return;
+    }
+    saving = true;
+    savePending = false;
+    const version = editVersion;
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
@@ -130,26 +149,38 @@
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        settingsStatusEl.textContent = data.error || '保存失败';
+        if (version === editVersion) settingsStatusEl.textContent = data.error || '保存失败';
         return;
       }
-      maxAgeEl.value = data.max_age;
-      caGainEl.value = data.ca_gain;
-      ageYoungEl.value = data.age_young;
-      ageMidEl.value = data.age_mid;
-      ageOldEl.value = data.age_old;
-      settingsStatusEl.textContent = '已保存';
+      if (version === editVersion) {
+        maxAgeEl.value = data.max_age;
+        caGainEl.value = data.ca_gain;
+        ageYoungEl.value = data.age_young;
+        ageMidEl.value = data.age_mid;
+        ageOldEl.value = data.age_old;
+        settingsStatusEl.textContent = '已保存';
+      }
     } catch {
-      settingsStatusEl.textContent = '连接失败';
+      if (version === editVersion) settingsStatusEl.textContent = '连接失败';
+    } finally {
+      saving = false;
+      if (savePending || version !== editVersion) {
+        savePending = false;
+        saveSettings();
+      }
     }
   }
 
   for (const el of [maxAgeEl, caGainEl, ageYoungEl, ageMidEl, ageOldEl]) {
-    el.addEventListener('change', saveSettings);
+    el.addEventListener('change', scheduleSave);
   }
   loadSettings();
-  refresh();
-  setInterval(refresh, 10000);
+
+  async function poll() {
+    await refresh();
+    setTimeout(poll, 10000);
+  }
+  poll();
 </script>
 </body>
 </html>

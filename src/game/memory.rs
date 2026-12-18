@@ -2,7 +2,7 @@
 
 use anyhow::{Result, anyhow, bail};
 
-use crate::offsets::{SAVEGAME_ID_RVA, SAVEGAME_LOADS_OFF};
+use crate::offsets::{SAVEGAME_LOADS_OFF, SAVEGAME_OBJECT_RVA};
 use crate::process::FmProcess;
 
 /// 读取指定地址的指定长度字节。
@@ -30,7 +30,7 @@ pub(super) fn lookup_schema_offset(fm: &FmProcess, field: &str) -> Result<usize>
 
 /// 读取当前读档次数；地址无效、读取失败或次数为 0 时报错。
 pub(super) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
-    let object = read_u64(fm, fm.gp_base + SAVEGAME_ID_RVA)?;
+    let object = read_u64(fm, fm.gp_base + SAVEGAME_OBJECT_RVA)?;
     if !(0x10000..0x7FFF_FFFF_FFFF).contains(&object) {
         bail!("读档对象地址无效：0x{object:X}");
     }

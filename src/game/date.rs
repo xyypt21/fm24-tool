@@ -29,20 +29,32 @@ pub(super) fn month_advanced(previous: Date, current: Date) -> Result<bool> {
     }
 }
 
-/// 计算保留一位小数的年龄：年数差加上年内天数差占一年的比例。
+/// 返回指定年份对应的生日；2 月 29 日出生者在非闰年按 3 月 1 日过生日。
+fn resolve_birthday_in_year(dob: Date, year: i32) -> Date {
+    Date::from_calendar_date(year, dob.month(), dob.day()).unwrap_or_else(|_| {
+        Date::from_calendar_date(year, time::Month::March, 1).expect("3 月 1 日一定是有效日期")
+    })
+}
+
+/// 计算保留一位小数的年龄：满岁数加上一岁区间内已过天数占该区间总天数的比例。
 ///
-/// 直接用「年内第几天」相减，一年统一按 366 天算，不判断闰年和该年
-/// 天数。生日未到时天数差为负，结果自然落在上一岁。闰年最多带来约
-/// 2 天误差，对保留一位小数（约 36 天）的显示没有影响。结果向下
-/// 截断，生日前不会提前进位成整岁。
+/// 一岁区间按实际日历天数计算（闰年为 366 天），2 月 29 日出生者在非闰年
+/// 按 3 月 1 日过生日。结果向下截断到一位小数，生日前不会提前进位成整岁。
 pub(super) fn decimal_age(dob: Date, today: Date) -> Result<f64> {
     if dob > today {
         bail!("生日晚于游戏日期");
     }
-    let years = i64::from(today.year()) - i64::from(dob.year());
-    let days = i64::from(today.ordinal()) - i64::from(dob.ordinal());
+    let mut years = today.year() - dob.year();
+    let mut birthday = resolve_birthday_in_year(dob, today.year());
+    if today < birthday {
+        years -= 1;
+        birthday = resolve_birthday_in_year(dob, today.year() - 1);
+    }
+    let next_birthday = resolve_birthday_in_year(dob, birthday.year() + 1);
+    let elapsed = today.to_julian_day() - birthday.to_julian_day();
+    let interval = next_birthday.to_julian_day() - birthday.to_julian_day();
 
-    let age = years as f64 + days as f64 / 366.0;
+    let age = years as f64 + elapsed as f64 / interval as f64;
     // 向下截断到一位小数，避免生日前被四舍五入成整岁。
     Ok((age * 10.0).floor() / 10.0)
 }

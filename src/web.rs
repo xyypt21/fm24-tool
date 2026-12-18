@@ -4,6 +4,7 @@
 
 use anyhow::{Result, anyhow};
 use log::info;
+use serde::Serialize;
 use time::Date;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
@@ -65,6 +66,14 @@ fn format_state_json(shared: &Shared) -> String {
     .to_string()
 }
 
+/// 设置保存响应：`ok` 加上全部设置字段。
+#[derive(Serialize)]
+struct SettingsResponse<'a> {
+    ok: bool,
+    #[serde(flatten)]
+    settings: &'a Settings,
+}
+
 /// 读取并保存网页提交的设置，返回状态码与 JSON 响应体。
 fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) {
     let mut body = String::new();
@@ -80,15 +89,11 @@ fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) 
     let saved = settings::write_settings(input);
     (
         StatusCode(200),
-        serde_json::json!({
-            "ok": true,
-            "max_age": saved.max_age,
-            "age_young": saved.age_young,
-            "age_mid": saved.age_mid,
-            "age_old": saved.age_old,
-            "ca_gain": saved.ca_gain,
+        serde_json::to_string(&SettingsResponse {
+            ok: true,
+            settings: &saved,
         })
-        .to_string(),
+        .expect("设置序列化不会失败"),
     )
 }
 
@@ -136,14 +141,7 @@ fn handle_request(mut request: tiny_http::Request, shared: &Shared) {
             (
                 StatusCode(200),
                 "application/json; charset=utf-8",
-                serde_json::json!({
-                    "max_age": saved.max_age,
-                    "age_young": saved.age_young,
-                    "age_mid": saved.age_mid,
-                    "age_old": saved.age_old,
-                    "ca_gain": saved.ca_gain,
-                })
-                .to_string(),
+                serde_json::to_string(&saved).expect("设置序列化不会失败"),
             )
         }
         "/api/settings" if request.method() == &Method::Post => {
