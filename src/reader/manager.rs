@@ -44,12 +44,9 @@ pub(crate) fn read_controlled_club(
     let manager_base = manager
         .checked_add(schema.human_manager_shift as u64)
         .ok_or_else(|| anyhow!("人类主教练身份块地址溢出"))?;
-    let employment = resolve_sub_ptr(fm, manager_base, "employment", subs)
-        .ok_or_else(|| anyhow!("无法解析人类主教练的 employment"))?;
-    let team = resolve_sub_ptr(fm, employment, "team", subs)
-        .ok_or_else(|| anyhow!("无法解析 employment 的 team"))?;
-    let club =
-        resolve_sub_ptr(fm, team, "club", subs).ok_or_else(|| anyhow!("无法解析 team 的 club"))?;
+    // 上游 resolve_sub_ptr 按子记录父子链一次解析 employment -> team -> club。
+    let club = resolve_sub_ptr(fm, manager_base, "club", subs)
+        .ok_or_else(|| anyhow!("无法解析人类主教练的 club"))?;
 
     let name_offset = schema
         .offset_of("c_full_name")
