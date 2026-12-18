@@ -2,6 +2,7 @@
 
 use anyhow::{Result, anyhow};
 
+use super::memory::read_u64;
 use super::{pointer::read_pointer_vector, squad};
 use crate::fields::resolve_sub_ptr;
 use crate::model::Player;
@@ -13,7 +14,7 @@ use time::Date;
 fn read_manager_address(fm: &FmProcess) -> Result<u64> {
     // fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项） -> 主教练对象。
     let root = fm.gp_base + MANAGER_ROOT;
-    let container = fm.read_u64(root).map_err(anyhow::Error::msg)?;
+    let container = read_u64(fm, root)?;
     let managers = read_pointer_vector(
         fm,
         container,
@@ -46,9 +47,7 @@ pub(crate) fn read_controlled_club(fm: &FmProcess, today: Date) -> Result<(Strin
         .ok_or_else(|| anyhow!("无法解析人类主教练的 club"))?;
 
     let name_offset = schema_offset(fm, "c_full_name")? as u64;
-    let name_ptr = fm
-        .read_u64(club + name_offset)
-        .map_err(anyhow::Error::msg)?;
+    let name_ptr = read_u64(fm, club + name_offset)?;
     let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
     let players = squad::read_club_players(fm, club, today)?;
     Ok((name, players))

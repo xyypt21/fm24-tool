@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 
 use super::date::{calendar_date, decimal_age};
+use super::memory::{read_bytes, read_u16, read_u64};
 use super::pointer::read_pointer_vector;
 use crate::game_date::GameDate;
 use crate::model::{Player, sort_players};
@@ -15,12 +16,6 @@ use crate::offsets::{
 use crate::process::FmProcess;
 use time::Date;
 
-/// 读取指定地址的 u16。
-fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
-    let buf = fm.read_bytes(addr, 2).map_err(anyhow::Error::msg)?;
-    Ok(u16::from_le_bytes([buf[0], buf[1]]))
-}
-
 /// 按对象 vtable 判断球员类别，返回人员信息块偏移。
 ///
 /// 普通球员（`ACTUAL_PLAYER`）无偏移；球员兼职员
@@ -28,7 +23,7 @@ fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
 /// 整体后移，偏移量见 `PLAYER_COACH_SHIFT`。虚拟球员（`VIRTUAL_PLAYER`）是无真实数据的占位
 /// 对象，返回 `None` 表示跳过；其余未知类别报错。
 fn person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
-    let vtable = fm.read_u64(addr).map_err(anyhow::Error::msg)?;
+    let vtable = read_u64(fm, addr)?;
     let is = |rva: u64| fm.gp_base.checked_add(rva) == Some(vtable);
     if is(PLAYER_VTABLE) {
         Ok(Some(0))
@@ -54,8 +49,7 @@ fn read_team_players(fm: &FmProcess, team: u64, today: Date) -> Result<Vec<Playe
             continue;
         };
         // 人员信息块整体后移的类别直接从后移后的地址读取，字段仍按 schema 偏移解析。
-        let raw = fm
-            .read_bytes(addr + shift, fm.schemas().player_struct_size)
+        let raw = read_bytes(fm, addr + shift, fm.schemas().player_struct_size)
             .map_err(|e| anyhow!("球员 0x{addr:X} 读取失败：{e}"))?;
         let name = crate::player::read_player_name(fm, &raw)
             .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;

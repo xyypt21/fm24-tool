@@ -2,6 +2,7 @@
 
 use anyhow::{Result, anyhow};
 
+use super::memory::read_u64;
 use crate::process::FmProcess;
 
 /// 读取 `base + begin_off` 到 `base + end_off` 的指针数组；空数组返回空列表。
@@ -12,8 +13,8 @@ pub(super) fn read_pointer_vector(
     end_off: u64,
     label: &str,
 ) -> Result<Vec<u64>> {
-    let begin = fm.read_u64(base + begin_off).map_err(anyhow::Error::msg)?;
-    let end = fm.read_u64(base + end_off).map_err(anyhow::Error::msg)?;
+    let begin = read_u64(fm, base + begin_off)?;
+    let end = read_u64(fm, base + end_off)?;
     if begin == 0 && end == 0 {
         return Ok(Vec::new());
     }
@@ -25,10 +26,7 @@ pub(super) fn read_pointer_vector(
     let count = ((end - begin) / 8) as usize;
     let mut values = Vec::with_capacity(count);
     for index in 0..count {
-        values.push(
-            fm.read_u64(begin + index as u64 * 8)
-                .map_err(anyhow::Error::msg)?,
-        );
+        values.push(read_u64(fm, begin + index as u64 * 8)?);
     }
     Ok(values)
 }

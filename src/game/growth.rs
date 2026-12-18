@@ -5,6 +5,7 @@ use log::info;
 use time::Date;
 
 use super::date::month_advanced;
+use super::memory::read_u16;
 use crate::model::{Player, sort_players};
 use crate::offsets::schema_offset;
 use crate::process::FmProcess;
@@ -36,10 +37,8 @@ pub(super) fn raise_ca_on_new_month(
         let addr = player.addr + ca_offset;
         fm.write_bytes(addr, &ca.to_le_bytes())
             .map_err(|e| anyhow!("球员 {} 的 CA 写入失败：{e}", player.name))?;
-        let written = fm
-            .read_bytes(addr, 2)
-            .map_err(|e| anyhow!("球员 {} 的 CA 回读失败：{e}", player.name))?;
-        let written = u16::from_le_bytes([written[0], written[1]]);
+        let written =
+            read_u16(fm, addr).map_err(|e| anyhow!("球员 {} 的 CA 回读失败：{e}", player.name))?;
         if written != ca {
             bail!(
                 "球员 {} 的 CA 回读校验失败：期望 {ca}，实际 {written}",
