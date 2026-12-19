@@ -46,7 +46,7 @@ fn default_position_table_has_expected_order_and_slots() {
         ]
     );
     assert!(table.iter().all(|row| row.position != "SW"));
-    assert!(table.iter().all(|row| row.players.is_empty()));
+    assert!(table.iter().all(|row| row.name.is_empty()));
 }
 
 #[test]
@@ -73,19 +73,23 @@ fn goalkeeper_picks_by_expected_ca_then_highest_expected_pa() {
         player("ST天才", "ST", 140, 200, 15.0), // 不能被选入门将位置
     ];
     let table = build_position_table(&players, &Settings::default()).unwrap();
-    let gk = table.iter().find(|row| row.position == "GK").unwrap();
-    let names: Vec<&str> = gk.players.iter().map(|p| p.name.as_str()).collect();
+    let gk_rows: Vec<&PositionTableRow> = table.iter().filter(|row| row.position == "GK").collect();
+    let names: Vec<&str> = gk_rows.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, vec!["GK潜质", "GK年轻"]);
+    assert_eq!(gk_rows[0].age, 23.0);
+    assert_eq!(gk_rows[0].expected_ca, 112);
+    assert_eq!(gk_rows[0].expected_pa, 112);
 }
 
 #[test]
 fn player_can_appear_in_multiple_positions() {
     let players = vec![player("多面手", "DC/DM", 120, 150, 24.0)];
     let table = build_position_table(&players, &Settings::default()).unwrap();
-    let dc = table.iter().find(|row| row.position == "DC").unwrap();
-    let dm = table.iter().find(|row| row.position == "DM").unwrap();
-    assert_eq!(dc.players.len(), 1);
-    assert_eq!(dc.players[0].name, "多面手");
-    assert_eq!(dm.players.len(), 1);
-    assert_eq!(dm.players[0].name, "多面手");
+    let dc: Vec<&PositionTableRow> = table.iter().filter(|row| row.position == "DC").collect();
+    let dm: Vec<&PositionTableRow> = table.iter().filter(|row| row.position == "DM").collect();
+    assert_eq!(dc.len(), 1);
+    assert_eq!(dc[0].name, "多面手");
+    assert_eq!(dc[0].age, 24.0);
+    assert_eq!(dm.len(), 1);
+    assert_eq!(dm[0].name, "多面手");
 }

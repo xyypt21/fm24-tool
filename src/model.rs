@@ -14,15 +14,16 @@ pub(crate) struct Player {
     pub(crate) addr: u64,
     pub(crate) name: String,
     pub(crate) positions: String,
-    pub(crate) ca: u16,
-    pub(crate) pa: u16,
+    ca: u16,
+    pa: u16,
     /// 按剩余成长年数（最多 1 年）估算的预期 CA。
     pub(crate) expected_ca: u16,
     /// 当前年龄对应的 CA 阈值，CA 提升不超过该值。
     pub(crate) ca_limit: u16,
     /// 按剩余成长年数（最多 3 年）估算的预期 PA，不超过 PA。
     pub(crate) expected_pa: u16,
-    age: f64,
+    /// 球员年龄（保留一位小数），只读展示。
+    pub(crate) age: f64,
 }
 
 impl Player {
@@ -116,12 +117,15 @@ impl Player {
     }
 }
 
-/// 球队位置表的一行：位置、空位数及选中的球员。
+/// 球队位置表中的一名球员：位置、空位数、姓名、年龄与预期能力值。
 #[derive(Clone, Serialize)]
 pub(crate) struct PositionTableRow {
     pub(crate) position: String,
     pub(crate) slots: usize,
-    pub(crate) players: Vec<Player>,
+    pub(crate) name: String,
+    pub(crate) age: f64,
+    pub(crate) expected_ca: u16,
+    pub(crate) expected_pa: u16,
 }
 
 /// 所控俱乐部某一时刻的状态快照：名称、可提升球员（游戏内实际 CA）、全部球员总数、

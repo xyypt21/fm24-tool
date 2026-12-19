@@ -41,11 +41,8 @@ pub(super) fn raise_ca_on_new_month(
         return Ok(());
     }
 
-    for player in preview.iter_mut() {
-        let _ = player.write(settings);
-    }
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
-    let raised = write_players_ca(fm, preview, ca_offset)?;
+    let raised = write_players_ca(fm, preview, ca_offset, settings)?;
     info!(
         "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +{}",
         previous.year(),
@@ -58,12 +55,19 @@ pub(super) fn raise_ca_on_new_month(
     Ok(())
 }
 
-/// 将预览后的 CA 写入游戏内存并回读校验，返回写入人数。
-fn write_players_ca(fm: &FmProcess, players: &[Player], ca_offset: u64) -> Result<usize> {
+/// 先通过 `Player::write` 提升预览球员 CA，再写入游戏内存并回读校验，返回写入人数。
+fn write_players_ca(
+    fm: &FmProcess,
+    players: &mut [Player],
+    ca_offset: u64,
+    settings: &Settings,
+) -> Result<usize> {
     let mut written = 0;
     for player in players {
+        let Some(ca) = player.write(settings) else {
+            continue;
+        };
         let addr = player.addr + ca_offset;
-        let ca = player.ca;
         fm.write_bytes(addr, &ca.to_le_bytes()).map_err(|e| {
             anyhow!(
                 "已提升 {written} 名球员后，球员 {} 的 CA 写入失败：{e}",

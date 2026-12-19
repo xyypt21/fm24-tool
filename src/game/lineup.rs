@@ -54,11 +54,27 @@ pub(crate) fn build_position_table(
         }) {
             selected.push((*best).clone());
         }
-        rows.push(PositionTableRow {
-            position: position.to_string(),
-            slots,
-            players: selected,
-        });
+        if selected.is_empty() {
+            rows.push(PositionTableRow {
+                position: position.to_string(),
+                slots,
+                name: String::new(),
+                age: 0.0,
+                expected_ca: 0,
+                expected_pa: 0,
+            });
+            continue;
+        }
+        for player in selected {
+            rows.push(PositionTableRow {
+                position: position.to_string(),
+                slots,
+                name: player.name,
+                age: player.age,
+                expected_ca: player.expected_ca,
+                expected_pa: player.expected_pa,
+            });
+        }
     }
     Ok(rows)
 }

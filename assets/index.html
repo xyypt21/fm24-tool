@@ -45,7 +45,7 @@
   <div class="overflow-auto" style="max-height: 70vh">
     <table class="striped">
       <thead>
-        <tr><th>位置</th><th>第几位</th><th>球员名字</th><th>预期CA</th><th>预期PA</th></tr>
+        <tr><th>位置</th><th>第几位</th><th>球员名字</th><th>年龄</th><th>预期CA</th><th>预期PA</th></tr>
       </thead>
       <tbody id="position-table"></tbody>
     </table>
@@ -96,25 +96,28 @@
 
   function renderPositionTable(rows) {
     positionTableEl.replaceChildren();
+    let currentPosition = null;
+    let index = 0;
     for (const row of rows) {
-      const players = row.players || [];
-      if (players.length === 0) {
-        const tr = document.createElement('tr');
-        tr.append(cell(row.position), cell('-'), cell('-'), cell('-'), cell('-'));
-        positionTableEl.append(tr);
-        continue;
+      if (row.position !== currentPosition) {
+        currentPosition = row.position;
+        index = 0;
       }
-      for (const [index, player] of players.entries()) {
-        const tr = document.createElement('tr');
+      const tr = document.createElement('tr');
+      if (!row.name) {
+        tr.append(cell(row.position), cell('-'), cell('-'), cell('-'), cell('-'), cell('-'));
+      } else {
+        index += 1;
         tr.append(
           cell(row.position),
-          cell(index + 1),
-          cell(player.name),
-          cell(player.expected_ca),
-          cell(player.expected_pa),
+          cell(index),
+          cell(row.name),
+          cell(row.age.toFixed(1)),
+          cell(row.expected_ca),
+          cell(row.expected_pa),
         );
-        positionTableEl.append(tr);
       }
+      positionTableEl.append(tr);
     }
   }
 
