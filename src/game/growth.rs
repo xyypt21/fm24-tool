@@ -15,12 +15,9 @@ use crate::settings::Settings;
 ///
 /// 提升后超过 CA 阈值的球员不包含在结果中。
 pub(super) fn preview_players(players: &[Player], ca_gain: u8) -> Vec<Player> {
-    if ca_gain == 0 {
-        return Vec::new();
-    }
     let mut preview: Vec<Player> = players
         .iter()
-        .filter(|player| u32::from(player.ca) + u32::from(ca_gain) <= u32::from(player.ca_limit))
+        .filter(|player| player.preview(ca_gain).is_some())
         .cloned()
         .collect();
     sort_players(&mut preview);
@@ -45,7 +42,7 @@ pub(super) fn raise_ca_on_new_month(
     }
 
     for player in preview.iter_mut() {
-        let _ = player.raise_ca(settings);
+        let _ = player.write(settings);
     }
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
     let raised = write_players_ca(fm, preview, ca_offset)?;

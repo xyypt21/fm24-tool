@@ -17,8 +17,7 @@ fn player(ca: u16, pa: u16, age: f64) -> Player {
 }
 
 #[test]
-fn calculate_ca_limit_follows_age_bands() {
-    let settings = Settings::default();
+fn ca_limit_follows_age_bands() {
     let cases = [
         (17.9, 95),  // 70% of 137 = 95.9，向下截断
         (18.0, 109), // 80% of 137 = 109.6
@@ -32,45 +31,54 @@ fn calculate_ca_limit_follows_age_bands() {
     for (age, limit) in cases {
         let current = player(100, 137, age);
         assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
-        assert_eq!(settings.calculate_ca_limit(age, 100, 137), limit);
     }
 }
 
 #[test]
-fn raise_ca_caps_at_age_threshold() {
+fn preview_and_write_cap_at_age_threshold() {
     let default = Settings::default();
     let gain5 = Settings {
         ca_gain: 5,
         ..Settings::default()
     };
-    let zero_settings = Settings {
+    let zero_gain = Settings {
         ca_gain: 0,
         ..Settings::default()
     };
 
-    let mut youngest = player(94, 137, 17.0);
+    let mut youngest = player(90, 137, 17.0);
     assert_eq!(youngest.ca_limit, 95);
-    assert_eq!(youngest.raise_ca(&gain5), Some(95));
-    assert_eq!(youngest.raise_ca(&default), None);
+    assert_eq!(youngest.preview(5), Some(95));
+    assert_eq!(youngest.ca, 90);
+    assert_eq!(youngest.write(&gain5), Some(95));
+    assert_eq!(youngest.ca, 95);
+    assert_eq!(youngest.preview(1), None);
+    assert_eq!(youngest.write(&default), None);
 
-    let mut young = player(108, 137, 18.0);
+    let mut young = player(104, 137, 18.0);
     assert_eq!(young.ca_limit, 109);
-    assert_eq!(young.raise_ca(&gain5), Some(109));
-    assert_eq!(young.raise_ca(&default), None);
+    assert_eq!(young.write(&gain5), Some(109));
+    assert_eq!(young.write(&default), None);
 
-    let mut older = player(122, 137, 21.9);
+    let mut older = player(118, 137, 21.9);
     assert_eq!(older.ca_limit, 123);
-    assert_eq!(older.raise_ca(&gain5), Some(123));
-    assert_eq!(older.raise_ca(&default), None);
+    assert_eq!(older.write(&gain5), Some(123));
+    assert_eq!(older.write(&default), None);
 
-    let mut adult = player(136, 137, 22.0);
+    let mut adult = player(132, 137, 22.0);
     assert_eq!(adult.ca_limit, 137);
-    assert_eq!(adult.raise_ca(&gain5), Some(137));
-    assert_eq!(adult.raise_ca(&default), None);
+    assert_eq!(adult.write(&gain5), Some(137));
+    assert_eq!(adult.write(&default), None);
 
-    let mut zero_gain = player(100, 137, 20.0);
-    assert_eq!(zero_gain.raise_ca(&zero_settings), None);
-    assert_eq!(zero_gain.ca, 100);
+    // 完整增量会越过阈值时不能提升，不做截断。
+    let partial = player(94, 137, 17.0);
+    assert_eq!(partial.preview(5), None);
+    assert_eq!(partial.preview(1), Some(95));
+
+    let mut zero = player(100, 137, 20.0);
+    assert_eq!(zero.preview(0), None);
+    assert_eq!(zero.write(&zero_gain), None);
+    assert_eq!(zero.ca, 100);
 }
 
 #[test]
@@ -152,16 +160,18 @@ fn raising_ca_updates_expected_values() {
     let mut young = player(100, 150, 20.0);
     assert_eq!(young.expected_ca, 112);
     assert_eq!(young.expected_pa, 136);
-    assert_eq!(young.raise_ca(&settings), Some(101));
+    assert_eq!(young.preview(1), Some(101));
+    assert_eq!(young.write(&settings), Some(101));
     assert_eq!(young.expected_ca, 113);
     assert_eq!(young.expected_pa, 137);
 }
 
 #[test]
-fn raise_ca_stops_at_max_age() {
+fn write_stops_at_max_age() {
     let mut veteran = player(100, 150, 24.0);
     assert_eq!(veteran.ca_limit, 100);
-    assert_eq!(veteran.raise_ca(&Settings::default()), None);
+    assert_eq!(veteran.preview(1), None);
+    assert_eq!(veteran.write(&Settings::default()), None);
     assert_eq!(veteran.ca, 100);
 }
 
@@ -200,12 +210,13 @@ fn custom_age_thresholds_are_used() {
         0,
         "测试球员".to_string(),
         "ST".to_string(),
-        104,
+        102,
         150,
         14.9,
         &settings,
     )
     .unwrap();
-    assert_eq!(youngest.raise_ca(&settings), Some(105));
-    assert_eq!(youngest.raise_ca(&settings), None);
+    assert_eq!(youngest.preview(settings.ca_gain), Some(105));
+    assert_eq!(youngest.write(&settings), Some(105));
+    assert_eq!(youngest.write(&settings), None);
 }

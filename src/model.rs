@@ -62,36 +62,57 @@ impl Player {
     }
 
     /// 计算预期 CA、CA 阈值与预期 PA。
+    ///
+    /// - 预期 CA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
+    ///   `min(年龄上限 - 年龄, 1) * 12 * 每月增量`，向下取整。
+    /// - CA 阈值：低于三档分界年龄时分别为 PA 的 70%/80%/90%（向下截断），
+    ///   低于年龄上限时为 PA 的 100%，达到年龄上限时为当前 CA。
+    /// - 预期 PA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
+    ///   `min(年龄上限 - 年龄, 3) * 12 * 每月增量`，向下取整且不超过 PA。
     fn calculate_derived_values(
         age: f64,
         ca: u16,
         pa: u16,
         settings: &Settings,
     ) -> (u16, u16, u16) {
-        (
-            settings.calculate_expected_ca(age, ca),
-            settings.calculate_ca_limit(age, ca, pa),
-            settings.calculate_expected_pa(age, ca, pa),
-        )
+        let ca_gain = f64::from(settings.ca_gain);
+        let age_span = f64::from(settings.max_age) - age;
+        let expected_ca =
+            (f64::from(ca) + age_span.clamp(0.0, 1.0) * 12.0 * ca_gain).floor() as u16;
+        let expected_pa = (f64::from(ca) + age_span.clamp(0.0, 3.0) * 12.0 * ca_gain)
+            .floor()
+            .min(f64::from(pa)) as u16;
+        let ca_limit = if age < f64::from(settings.age_young) {
+            u32::from(pa) * 70 / 100
+        } else if age < f64::from(settings.age_mid) {
+            u32::from(pa) * 80 / 100
+        } else if age < f64::from(settings.age_old) {
+            u32::from(pa) * 90 / 100
+        } else if age < f64::from(settings.max_age) {
+            u32::from(pa)
+        } else {
+            u32::from(ca)
+        } as u16;
+        (expected_ca, ca_limit, expected_pa)
     }
 
-    /// 按设置的每月增量提升 CA，但不超过 CA 阈值；增量为 0 或已达到阈值时不提升并返回 `None`。
-    /// 提升后重新计算预期 CA、CA 阈值与预期 PA。
-    pub(crate) fn raise_ca(&mut self, settings: &Settings) -> Option<u16> {
-        let ca_gain = settings.ca_gain;
-        if ca_gain == 0 || self.ca >= self.ca_limit {
-            return None;
-        }
-        self.ca = self
-            .ca
-            .saturating_add(u16::from(ca_gain))
-            .min(self.ca_limit);
+    /// 预览 CA 提升：增量为 0 或增加 `ca_gain` 后超过 CA 阈值时不能提升并返回 `None`，
+    /// 否则返回提升后的 CA，不修改球员。
+    pub(crate) fn preview(&self, ca_gain: u8) -> Option<u16> {
+        let expected = self.ca.saturating_add(u16::from(ca_gain));
+        (ca_gain > 0 && expected <= self.ca_limit).then_some(expected)
+    }
+
+    /// 按预览结果提升 CA；不能提升时返回 `None`，否则更新 CA 并重算预期 CA、CA 阈值与预期 PA。
+    pub(crate) fn write(&mut self, settings: &Settings) -> Option<u16> {
+        let ca = self.preview(settings.ca_gain)?;
+        self.ca = ca;
         let (expected_ca, ca_limit, expected_pa) =
             Self::calculate_derived_values(self.age, self.ca, self.pa, settings);
         self.expected_ca = expected_ca;
         self.ca_limit = ca_limit;
         self.expected_pa = expected_pa;
-        Some(self.ca)
+        Some(ca)
     }
 }
 

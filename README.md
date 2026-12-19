@@ -17,12 +17,12 @@ fm24-tool/
 │   └── pico.min.css        # Pico CSS 样式表（MIT）
 ├── src/
 │   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
-│   ├── model.rs            # 数据结构：Player（含按年龄计算的 CA 阈值、预期 CA 与预期 PA，CA 提升不超过阈值并按增量增加）、PositionTableRow 与 Snapshot，以及界面统一的 CA 降序、PA 降序、姓名升序排序
+│   ├── model.rs            # 数据结构：Player（含按年龄计算的 CA 阈值、预期 CA 与预期 PA，preview 判断能否提升，write 应用提升并重算派生值）、PositionTableRow 与 Snapshot，以及界面统一的 CA 降序、PA 降序、姓名升序排序
 │   ├── model/
-│   │   └── tests.rs        # 球员 CA 年龄阈值、自定义阈值与增量封顶的单元测试
+│   │   └── tests.rs        # 球员 CA 年龄阈值、preview/write 判定与增量封顶的单元测试
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
 │   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
-│   ├── settings.rs         # 用户设置：Settings 结构与 read_settings / write_settings，保存年龄上限、三档阈值年龄、每月 CA 增量与球队位置映射、兼容旧版球队位置字符串、校验球队位置总人数、按年龄计算 CA 阈值，失败时用默认值重新生成
+│   ├── settings.rs         # 用户设置：Settings 结构与 read_settings / write_settings，保存年龄上限、三档阈值年龄、每月 CA 增量与球队位置映射、兼容旧版球队位置字符串、校验球队位置总人数，失败时用默认值重新生成
 │   ├── settings/
 │   │   └── tests.rs        # 设置值有效性（年龄范围与顺序、增量范围）与球队位置映射、旧格式兼容的单元测试
 │   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份、读档检查、快照预览与位置表生成
@@ -50,14 +50,14 @@ fm24-tool/
 1. **`README.md`**（本文档）：先了解工具做什么、整体结构。
 2. **`src/offsets.rs`**：了解上游未覆盖、由本项目补充的内存偏移及含义；上游已定义的偏移见 `upstream/fm-editor/src/fields/fm24/`。
 3. **`src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
-4. **`src/model.rs`**：看 `Player`（含预期 CA/PA 与 CA 阈值）、`PositionTableRow` 与 `Snapshot` 的输出结构。
+4. **`src/model.rs`**：看 `Player`（含预期 CA/PA、CA 阈值与 preview/write）、`PositionTableRow` 与 `Snapshot` 的输出结构。
 5. **`src/game/memory.rs`**：游戏内存的基础读写、指针数组、schema 字段偏移和读档次数读取。
 6. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
 7. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA 及 CA 阈值，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
 8. **`src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
-9. **`src/game/growth.rs`、`src/game/lineup.rs`**：每轮如何筛选可提升球员，月份推进时如何按球员 CA 阈值与每月增量提升 CA、回读校验并记录日志，以及如何按球队位置设置生成位置表（阈值计算在 `settings.rs`，提升判定在 `model.rs`）。
+9. **`src/game/growth.rs`、`src/game/lineup.rs`**：每轮如何用 `Player::preview` 筛选可提升球员，月份推进时如何用 `Player::write` 提升 CA、回读校验并记录日志，以及如何按球队位置设置生成位置表（阈值与预期值计算在 `model.rs`）。
 10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、每轮从设置文件读取全部设置、提升 CA 并发布结果。
-11. **`src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、球队位置映射如何校验并兼容旧版字符串、各年龄段 CA 阈值如何计算、失败时重置默认值（文件是前后端唯一交接点）。
+11. **`src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、球队位置映射如何校验并兼容旧版字符串、失败时重置默认值（文件是前后端唯一交接点）。
 12. **`src/web.rs`**：只读快照接口如何编码 JSON 返回，以及设置接口如何读写全部设置项。
 13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、渲染可提升球员（含位置、阈值、预期 CA 与预期 PA 列）与位置表（位置、第几位、球员名字、预期 CA、预期 PA 列），以及编辑年龄阈值、增量和每个位置人数后自动保存。
 14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。

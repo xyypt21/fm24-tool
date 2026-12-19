@@ -102,39 +102,6 @@ impl Settings {
             && (1..=200).contains(&self.ca_gain)
             && validate_team_positions(&self.team_positions).is_ok()
     }
-
-    /// 计算预期 CA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
-    /// `min(年龄上限 - 年龄, 1) * 12 * 每月增量`，向下取整。
-    pub(crate) fn calculate_expected_ca(&self, age: f64, ca: u16) -> u16 {
-        let remaining_years = (f64::from(self.max_age) - age).clamp(0.0, 1.0);
-        let projected = f64::from(ca) + remaining_years * 12.0 * f64::from(self.ca_gain);
-        projected.floor() as u16
-    }
-
-    /// 计算预期 PA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
-    /// `min(年龄上限 - 年龄, 3) * 12 * 每月增量`，向下取整且不超过 PA。
-    pub(crate) fn calculate_expected_pa(&self, age: f64, ca: u16, pa: u16) -> u16 {
-        let remaining_years = (f64::from(self.max_age) - age).clamp(0.0, 3.0);
-        let projected = f64::from(ca) + remaining_years * 12.0 * f64::from(self.ca_gain);
-        projected.floor().min(f64::from(pa)) as u16
-    }
-
-    /// 计算球员当前年龄对应的 CA 阈值：低于三档分界年龄时分别为 PA 的 70%/80%/90%
-    /// （向下截断），低于年龄上限时为 PA 的 100%，达到年龄上限时为当前 CA。
-    pub(crate) fn calculate_ca_limit(&self, age: f64, ca: u16, pa: u16) -> u16 {
-        let percent = if age < f64::from(self.age_young) {
-            70
-        } else if age < f64::from(self.age_mid) {
-            80
-        } else if age < f64::from(self.age_old) {
-            90
-        } else if age < f64::from(self.max_age) {
-            100
-        } else {
-            return ca;
-        };
-        (u32::from(pa) * percent / 100) as u16
-    }
 }
 
 /// 校验球队位置人数：位置缩写必须有效，总人数必须为 11。
