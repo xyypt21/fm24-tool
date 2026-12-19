@@ -62,6 +62,16 @@ impl Player {
         })
     }
 
+    /// 获取球员当前 CA。
+    pub(crate) fn get_ca(&self) -> u16 {
+        self.ca
+    }
+
+    /// 获取球员当前 PA。
+    pub(crate) fn get_pa(&self) -> u16 {
+        self.pa
+    }
+
     /// 计算预期 CA、CA 阈值与预期 PA。
     ///
     /// - 预期 CA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
@@ -100,7 +110,7 @@ impl Player {
     /// 预览 CA 提升：增量为 0 或增加 `ca_gain` 后超过 CA 阈值时不能提升并返回 `None`，
     /// 否则返回提升后的 CA，不修改球员。
     pub(crate) fn preview(&self, ca_gain: u8) -> Option<u16> {
-        let expected = self.ca.saturating_add(u16::from(ca_gain));
+        let expected = self.get_ca().saturating_add(u16::from(ca_gain));
         (ca_gain > 0 && expected <= self.ca_limit).then_some(expected)
     }
 
@@ -109,13 +119,43 @@ impl Player {
         let ca = self.preview(settings.ca_gain)?;
         self.ca = ca;
         let (expected_ca, ca_limit, expected_pa) =
-            Self::calculate_derived_values(self.age, self.ca, self.pa, settings);
+            Self::calculate_derived_values(self.age, ca, self.get_pa(), settings);
         self.expected_ca = expected_ca;
         self.ca_limit = ca_limit;
         self.expected_pa = expected_pa;
         Some(ca)
     }
 }
+
+/// 网页表格：名称、表头与数据行。
+#[derive(Clone, Serialize)]
+pub(crate) struct Table<Row> {
+    pub(crate) name: String,
+    pub(crate) headers: Vec<String>,
+    pub(crate) rows: Vec<Row>,
+}
+
+impl<Row> Table<Row> {
+    /// 用表格名称、表头与数据行构造表格。
+    pub(crate) fn new(name: &str, headers: &[&str], rows: Vec<Row>) -> Self {
+        Self {
+            name: name.to_string(),
+            headers: headers.iter().map(|header| header.to_string()).collect(),
+            rows,
+        }
+    }
+}
+
+/// 可提升球员表的名称与表头。
+pub(crate) const PLAYER_TABLE_NAME: &str = "可提升球员";
+pub(crate) const PLAYER_TABLE_HEADERS: [&str; 8] = [
+    "姓名", "位置", "年龄", "CA", "预期CA", "阈值", "PA", "预期PA",
+];
+
+/// 位置表的名称与表头。
+pub(crate) const POSITION_TABLE_NAME: &str = "位置表";
+pub(crate) const POSITION_TABLE_HEADERS: [&str; 6] =
+    ["位置", "第几位", "球员名字", "年龄", "预期CA", "预期PA"];
 
 /// 球队位置表中的一名球员：位置、空位数、姓名、年龄与预期能力值。
 #[derive(Clone, Serialize)]
@@ -128,21 +168,22 @@ pub(crate) struct PositionTableRow {
     pub(crate) expected_pa: u16,
 }
 
-/// 所控俱乐部某一时刻的状态快照：名称、可提升球员（游戏内实际 CA）、全部球员总数、
+/// 所控俱乐部某一时刻的状态快照：名称、可提升球员表（游戏内实际 CA）、全部球员总数、
 /// 球队位置表及当前游戏日期。
 pub(crate) struct Snapshot {
     pub(crate) name: String,
-    pub(crate) players: Vec<Player>,
+    pub(crate) player_table: Table<Player>,
     pub(crate) total_players: usize,
-    pub(crate) position_table: Vec<PositionTableRow>,
+    pub(crate) position_table: Table<PositionTableRow>,
     pub(crate) game_date: Date,
 }
 
 /// 按 CA 降序、PA 降序、姓名升序排序，作为界面统一展示顺序。
 pub(crate) fn sort_players(players: &mut [Player]) {
     players.sort_by(|a, b| {
-        b.ca.cmp(&a.ca)
-            .then_with(|| b.pa.cmp(&a.pa))
+        b.get_ca()
+            .cmp(&a.get_ca())
+            .then_with(|| b.get_pa().cmp(&a.get_pa()))
             .then_with(|| a.name.cmp(&b.name))
     });
 }

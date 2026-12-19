@@ -33,20 +33,17 @@
     <div id="team-positions" style="display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem"></div>
     <small id="settings-status" aria-live="polite"></small>
   </div>
+  <h2 id="player-table-name"></h2>
   <div class="overflow-auto" style="max-height: 70vh">
     <table class="striped">
-      <thead>
-        <tr><th>姓名</th><th>位置</th><th>年龄</th><th>CA</th><th>预期CA</th><th>阈值</th><th>PA</th><th>预期PA</th></tr>
-      </thead>
+      <thead id="player-table-head"></thead>
       <tbody id="players"></tbody>
     </table>
   </div>
-  <h2>位置表</h2>
+  <h2 id="position-table-name"></h2>
   <div class="overflow-auto" style="max-height: 70vh">
     <table class="striped">
-      <thead>
-        <tr><th>位置</th><th>第几位</th><th>球员名字</th><th>年龄</th><th>预期CA</th><th>预期PA</th></tr>
-      </thead>
+      <thead id="position-table-head"></thead>
       <tbody id="position-table"></tbody>
     </table>
   </div>
@@ -55,7 +52,11 @@
   const clubEl = document.getElementById('club');
   const errorEl = document.getElementById('error');
   const summaryEl = document.getElementById('summary');
+  const playerTableNameEl = document.getElementById('player-table-name');
+  const playerTableHeadEl = document.getElementById('player-table-head');
   const playersEl = document.getElementById('players');
+  const positionTableNameEl = document.getElementById('position-table-name');
+  const positionTableHeadEl = document.getElementById('position-table-head');
   const positionTableEl = document.getElementById('position-table');
   const maxAgeEl = document.getElementById('max-age');
   const caGainEl = document.getElementById('ca-gain');
@@ -75,8 +76,21 @@
     return td;
   }
 
-  function renderPlayers(players) {
+  function renderTableHead(el, headers) {
+    const row = document.createElement('tr');
+    for (const header of headers) {
+      const th = document.createElement('th');
+      th.textContent = header;
+      row.append(th);
+    }
+    el.replaceChildren(row);
+  }
+
+  function renderPlayers(table) {
+    playerTableNameEl.textContent = table.name || '';
+    renderTableHead(playerTableHeadEl, table.headers || []);
     playersEl.replaceChildren();
+    const players = table.rows || [];
     for (const player of players) {
       const row = document.createElement('tr');
       row.append(
@@ -94,8 +108,11 @@
     return players.length;
   }
 
-  function renderPositionTable(rows) {
+  function renderPositionTable(table) {
+    positionTableNameEl.textContent = table.name || '';
+    renderTableHead(positionTableHeadEl, table.headers || []);
     positionTableEl.replaceChildren();
+    const rows = table.rows || [];
     let currentPosition = null;
     let index = 0;
     for (const row of rows) {
@@ -129,8 +146,8 @@
         clubEl.textContent = data.club;
         errorEl.textContent = '';
         gameDate = data.game_date || '';
-        const count = renderPlayers(data.players || []);
-        renderPositionTable(data.position_table || []);
+        const count = renderPlayers(data.player_table || {});
+        renderPositionTable(data.position_table || {});
         const total = data.total_players ?? 0;
         const parts = [];
         if (gameDate) parts.push('游戏日期 ' + gameDate);
@@ -140,12 +157,14 @@
       } else {
         errorEl.textContent = data.error || '读取失败';
         summaryEl.textContent = '';
-        renderPositionTable([]);
+        renderPlayers({});
+        renderPositionTable({});
       }
     } catch {
       errorEl.textContent = '连接失败';
       summaryEl.textContent = '';
-      renderPositionTable([]);
+      renderPlayers({});
+      renderPositionTable({});
     }
   }
 

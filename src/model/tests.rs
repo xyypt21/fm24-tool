@@ -176,6 +176,33 @@ fn write_stops_at_max_age() {
 }
 
 #[test]
+fn getters_return_current_ca_and_pa() {
+    let current = player(100, 150, 20.0);
+    assert_eq!(current.get_ca(), 100);
+    assert_eq!(current.get_pa(), 150);
+}
+
+#[test]
+fn table_contains_name_headers_and_rows() {
+    let table = Table::new(
+        PLAYER_TABLE_NAME,
+        &PLAYER_TABLE_HEADERS,
+        vec![player(100, 150, 20.0)],
+    );
+    assert_eq!(table.name, "可提升球员");
+    let headers: Vec<&str> = table.headers.iter().map(String::as_str).collect();
+    assert_eq!(
+        headers,
+        vec![
+            "姓名", "位置", "年龄", "CA", "预期CA", "阈值", "PA", "预期PA"
+        ]
+    );
+    assert_eq!(table.rows.len(), 1);
+    assert_eq!(table.rows[0].get_ca(), 100);
+    assert_eq!(table.rows[0].get_pa(), 150);
+}
+
+#[test]
 fn custom_age_thresholds_are_used() {
     let settings = Settings {
         max_age: 20,

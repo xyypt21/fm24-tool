@@ -13,13 +13,13 @@ fm24-tool/
 ├── README.md               # 本帮助文档
 ├── AGENTS.md               # 项目约束与维护说明（给协作者/代理看）
 ├── assets/
-│   ├── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口并渲染快照中的可提升球员（显示位置、CA、预期 CA、阈值、PA 与预期 PA 列）与位置表（位置、第几位、球员名字、年龄、预期 CA、预期 PA 列），提供每个球队位置独立的人数输入，修改任一设置后自动保存
+│   ├── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口，按模型返回的表格名称与表头渲染可提升球员表（姓名、位置、年龄、CA、预期 CA、阈值、PA、预期 PA）与位置表（位置、第几位、球员名字、年龄、预期 CA、预期 PA），提供每个球队位置独立的人数输入，修改任一设置后自动保存
 │   └── pico.min.css        # Pico CSS 样式表（MIT）
 ├── src/
 │   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
-│   ├── model.rs            # 数据结构：Player（含按年龄计算的 CA 阈值、预期 CA 与预期 PA，preview 判断能否提升，write 应用提升并重算派生值；CA/PA 字段私有）、PositionTableRow（位置、空位数、姓名、年龄、预期 CA/PA）与 Snapshot，以及界面统一的 CA 降序、PA 降序、姓名升序排序
+│   ├── model.rs            # 数据结构：Player（含按年龄计算的 CA 阈值、预期 CA 与预期 PA，preview 判断能否提升，write 应用提升并重算派生值，get_ca/get_pa 读取当前 CA/PA；CA/PA 字段私有）、PositionTableRow（位置、空位数、姓名、年龄、预期 CA/PA）、Table（名称、表头与数据行，表头定义也在模型中）与 Snapshot，以及界面统一的 CA 降序、PA 降序、姓名升序排序
 │   ├── model/
-│   │   └── tests.rs        # 球员 CA 年龄阈值、preview/write 判定与增量封顶的单元测试
+│   │   └── tests.rs        # 球员 CA 年龄阈值、preview/write 判定、CA/PA 读取与表格表头的单元测试
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
 │   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
 │   ├── settings.rs         # 用户设置：Settings 结构与 read_settings / write_settings，保存年龄上限、三档阈值年龄、每月 CA 增量与球队位置映射、兼容旧版球队位置字符串、校验球队位置总人数，失败时用默认值重新生成
@@ -43,14 +43,14 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台监视线程每轮从该文件读取设置，前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员并按年龄与 PA 计算 CA 阈值写入 `Player`，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 每轮筛选按当前增量提升后不超过 CA 阈值的球员作为快照（保留游戏内实际 CA），在推进时提升这些球员的 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player`/`PositionTableRow` 结构发布给网页，`web.rs` 的 `GET /api/snapshot` 返回可提升球员、预览值、全部球员总数与位置表，读取失败时返回错误信息，`assets/index.html` 轮询并渲染快照球员（显示预期 CA、阈值与预期 PA 列）与位置表（位置、第几位、球员名字、年龄、预期 CA、预期 PA 列），并在任一设置输入框的值变化时自动保存。
+核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台监视线程每轮从该文件读取设置，前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员并按年龄与 PA 计算 CA 阈值写入 `Player`，`game/date.rs` 按游戏内日期计算年龄并判断月份推进，`game/growth.rs` 每轮筛选按当前增量提升后不超过 CA 阈值的球员作为快照（保留游戏内实际 CA），在推进时提升这些球员的 CA 并回读校验，`game.rs` 在读档时重置月份基准。结果以 `model.rs` 中的 `Snapshot`/`Player`/`PositionTableRow`/`Table` 结构发布给网页，快照的 `player_table`（名称“可提升球员”）与 `position_table`（名称“位置表”）均包含 `name`、`headers`、`rows`（表头由模型定义），`web.rs` 的 `GET /api/snapshot` 返回两张表、全部球员总数与预览值，读取失败时返回空行表与错误信息，`assets/index.html` 轮询并按模型返回的名称与表头渲染可提升球员表与位置表，并在任一设置输入框的值变化时自动保存。
 
 ## 建议阅读顺序
 
 1. **`README.md`**（本文档）：先了解工具做什么、整体结构。
 2. **`src/offsets.rs`**：了解上游未覆盖、由本项目补充的内存偏移及含义；上游已定义的偏移见 `upstream/fm-editor/src/fields/fm24/`。
 3. **`src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
-4. **`src/model.rs`**：看 `Player`（含预期 CA/PA、CA 阈值与 preview/write，CA/PA 私有）、`PositionTableRow`（单名入选球员的位置、空位数、姓名、年龄、预期 CA/PA）与 `Snapshot` 的输出结构。
+4. **`src/model.rs`**：看 `Player`（含预期 CA/PA、CA 阈值、preview/write 与 get_ca/get_pa，CA/PA 私有）、`PositionTableRow`（单名入选球员的位置、空位数、姓名、年龄、预期 CA/PA）、`Table`（表格名称、表头与数据行）与 `Snapshot` 的输出结构。
 5. **`src/game/memory.rs`**：游戏内存的基础读写、指针数组、schema 字段偏移和读档次数读取。
 6. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
 7. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA 及 CA 阈值，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
@@ -58,8 +58,8 @@ fm24-tool/
 9. **`src/game/growth.rs`、`src/game/lineup.rs`**：每轮如何用 `Player::preview` 筛选可提升球员，月份推进时如何用 `Player::write` 提升 CA、回读校验并记录日志，以及如何按球队位置设置生成位置表（阈值与预期值计算在 `model.rs`）。
 10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、检测月份与读档、每轮从设置文件读取全部设置、提升 CA 并发布结果。
 11. **`src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、球队位置映射如何校验并兼容旧版字符串、失败时重置默认值（文件是前后端唯一交接点）。
-12. **`src/web.rs`**：只读快照接口如何编码 JSON 返回，以及设置接口如何读写全部设置项。
-13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、渲染可提升球员（含位置、阈值、预期 CA 与预期 PA 列）与位置表（位置、第几位、球员名字、年龄、预期 CA、预期 PA 列），以及编辑年龄阈值、增量和每个位置人数后自动保存。
+12. **`src/web.rs`**：只读快照接口如何编码 JSON 返回（两张表均输出名称、表头与数据行），以及设置接口如何读写全部设置项。
+13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、按模型返回的表格名称和表头渲染可提升球员表与位置表，以及编辑年龄阈值、增量和每个位置人数后自动保存。
 14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
 15. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
 16. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
@@ -78,7 +78,7 @@ cargo run
 启动后会自动打开 `http://127.0.0.1:8080`；也可直接访问：
 
 - `GET /`：网页界面
-- `GET /api/snapshot`：返回后台线程发布的最新快照（俱乐部、游戏日期、可提升球员、全部球员总数及位置表 `position_table` JSON，位置表每个入选球员一行，包含 `position`、`slots`、`name`、`age`、`expected_ca`、`expected_pa`；无入选球员的位置输出一行空姓名占位），不修改游戏内存
+- `GET /api/snapshot`：返回后台线程发布的最新快照（俱乐部、游戏日期、全部球员总数，以及 `player_table`（名称“可提升球员”）和 `position_table`（名称“位置表”）两个表格对象；每个表格对象包含 `name`、`headers` 和 `rows`，`player_table.rows` 为可提升球员，`position_table.rows` 每个入选球员一行并包含 `position`、`slots`、`name`、`age`、`expected_ca`、`expected_pa`，无入选球员的位置输出一行空姓名占位），不修改游戏内存
 - `GET /api/settings`：从设置文件读取当前设置，返回 `{"max_age": 24, "age_young": 18, "age_mid": 20, "age_old": 22, "ca_gain": 1, "team_positions": {"GK": 1, "SW": 0, "DL": 1, "DC": 2, "DR": 1, "DM": 2, "ML": 0, "MC": 0, "MR": 0, "AML": 1, "AMC": 1, "AMR": 1, "ST": 1, "WBL": 0, "WBR": 0}}`
 - `POST /api/settings`：请求体同上，只写入 `%APPDATA%\fm24-tool\settings.json`；年龄不在 10-60 岁、`age_young`/`age_mid`/`age_old`/`max_age` 未按 `≤` 顺序排列、增量不在 1-200、球队位置包含未知位置或总人数不是 11 或写入失败时用默认值（`24/18/20/22/1` 及默认球队位置）重新生成文件并返回默认值；后台线程下一轮轮询时从文件读取新值
 

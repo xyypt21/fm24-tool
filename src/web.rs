@@ -8,6 +8,10 @@ use serde::Serialize;
 use time::Date;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
+use crate::model::{
+    PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
+    PositionTableRow, Table,
+};
 use crate::monitor::{self, Shared};
 use crate::settings::{self, Settings};
 
@@ -53,7 +57,7 @@ fn format_state_json(shared: &Shared) -> String {
             "club": &club.name,
             "game_date": format_date(club.game_date),
             "total_players": club.total_players,
-            "players": &club.players,
+            "player_table": &club.player_table,
             "position_table": &club.position_table,
             "error": null,
         }),
@@ -62,8 +66,16 @@ fn format_state_json(shared: &Shared) -> String {
             "club": "",
             "game_date": "",
             "total_players": 0,
-            "players": [],
-            "position_table": [],
+            "player_table": Table::new(
+                PLAYER_TABLE_NAME,
+                &PLAYER_TABLE_HEADERS,
+                Vec::<Player>::new(),
+            ),
+            "position_table": Table::new(
+                POSITION_TABLE_NAME,
+                &POSITION_TABLE_HEADERS,
+                Vec::<PositionTableRow>::new(),
+            ),
             "error": error,
         }),
     }

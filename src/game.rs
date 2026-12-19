@@ -16,7 +16,10 @@ use log::{info, warn};
 use time::Date;
 
 use crate::game_version::GameVersion;
-use crate::model::{Player, Snapshot};
+use crate::model::{
+    PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
+    Snapshot, Table,
+};
 use crate::process::FmProcess;
 use crate::settings::Settings;
 
@@ -79,37 +82,33 @@ impl Session {
             );
             self.last_save = save;
             self.last_game_date = game_date;
-            let position_table = lineup::build_position_table(&players, settings)?;
-            return Ok(Snapshot {
-                name,
-                players: preview,
-                total_players,
-                position_table,
+        } else {
+            growth::raise_ca_on_new_month(
+                &self.fm,
+                &mut preview,
                 game_date,
-            });
-        }
-
-        growth::raise_ca_on_new_month(
-            &self.fm,
-            &mut preview,
-            game_date,
-            &mut self.last_game_date,
-            settings,
-        )?;
-        // 跨月时预览球员的 CA 已在内存中提升，把提升后的数据同步回全部球员再生成位置表。
-        let raised: HashMap<u64, &Player> =
-            preview.iter().map(|player| (player.addr, player)).collect();
-        for player in &mut players {
-            if let Some(updated) = raised.get(&player.addr) {
-                *player = (*updated).clone();
+                &mut self.last_game_date,
+                settings,
+            )?;
+            // 跨月时预览球员的 CA 已在内存中提升，把提升后的数据同步回全部球员再生成位置表。
+            let raised: HashMap<u64, &Player> =
+                preview.iter().map(|player| (player.addr, player)).collect();
+            for player in &mut players {
+                if let Some(updated) = raised.get(&player.addr) {
+                    *player = (*updated).clone();
+                }
             }
         }
         let position_table = lineup::build_position_table(&players, settings)?;
         Ok(Snapshot {
             name,
-            players: preview,
+            player_table: Table::new(PLAYER_TABLE_NAME, &PLAYER_TABLE_HEADERS, preview),
             total_players,
-            position_table,
+            position_table: Table::new(
+                POSITION_TABLE_NAME,
+                &POSITION_TABLE_HEADERS,
+                position_table,
+            ),
             game_date,
         })
     }
