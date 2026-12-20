@@ -3,7 +3,7 @@
 use super::*;
 
 fn positions_with(overrides: &[(&str, u8)]) -> BTreeMap<String, u8> {
-    let mut positions = build_default_team_positions();
+    let mut positions = Settings::default().team_positions;
     for (position, count) in overrides {
         positions.insert((*position).to_string(), *count);
     }

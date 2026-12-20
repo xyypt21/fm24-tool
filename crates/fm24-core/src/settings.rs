@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::positions::POSITION_FIELDS;
 
+/// 默认设置模板，与网页界面同放在 `assets/` 下。
+const DEFAULT_SETTINGS: &str = include_str!("../../../assets/settings.json");
+
 /// 用户设置。
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
@@ -26,40 +29,9 @@ pub struct Settings {
     pub(crate) team_positions: BTreeMap<String, u8>,
 }
 
-/// 默认球队位置人数：GK 1、DL 1、DC 2、DR 1、DM 2、AML 1、AMC 1、AMR 1、ST 1，其余为 0。
-fn build_default_team_positions() -> BTreeMap<String, u8> {
-    [
-        ("GK", 1),
-        ("SW", 0),
-        ("DL", 1),
-        ("DC", 2),
-        ("DR", 1),
-        ("DM", 2),
-        ("ML", 0),
-        ("MC", 0),
-        ("MR", 0),
-        ("AML", 1),
-        ("AMC", 1),
-        ("AMR", 1),
-        ("ST", 1),
-        ("WBL", 0),
-        ("WBR", 0),
-    ]
-    .into_iter()
-    .map(|(position, count)| (position.to_string(), count))
-    .collect()
-}
-
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            max_age: 24,
-            age_young: 18,
-            age_mid: 20,
-            age_old: 22,
-            ca_gain: 1,
-            team_positions: build_default_team_positions(),
-        }
+        serde_json::from_str(DEFAULT_SETTINGS).expect("默认设置模板一定是有效 JSON")
     }
 }
 
