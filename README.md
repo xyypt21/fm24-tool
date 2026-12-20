@@ -19,10 +19,10 @@
    - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 按当前线程设置计算全部派生值，`write` 应用一次提升并同步更新派生值。
    - `RuntimeSettings`：每轮刷新从设置文件读取配置、更新当前线程设置，并向位置表与日志提供位置人数和每月增量。
    - `PositionTableRow`、`Table`、`Snapshot`、各表名称与表头常量，以及 `sort_players`（CA 降序、PA 降序、姓名升序）。
-3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的默认值、范围校验与兼容旧版球队位置字符串的解析；`read_settings` 在文件缺失、无效或旧格式时补全并写回完整设置，`write_settings` 原子写入并在失败时恢复默认值；文件位于 `%APPDATA%\fm24-tool\settings.json`。
+3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的默认值与范围校验（年龄、增量、球队位置人数）；`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并在失败时恢复默认值；文件位于 `%APPDATA%\fm24-tool\settings.json`。
 4. **`crates/fm24-core/src/positions.rs`**：上游 schema 的 15 个位置字段键与显示缩写及固定顺序，供设置校验、球员读取与位置表共用。
 5. **`crates/fm24-core/src/lineup.rs`**：`build_position_table`，按 `team_positions` 为每个启用位置独立筛选球员，生成带空位数、姓名、年龄与预期 CA/PA 的位置表行。
-6. **单元测试**：`crates/fm24-core/src/model/tests.rs`（年龄阈值、`new_ca`/`write`、派生值与表头）、`settings/tests.rs`（设置校验与旧格式兼容）、`lineup/tests.rs`（空位数、排序与筛选规则）。
+6. **单元测试**：`crates/fm24-core/src/model/tests.rs`（年龄阈值、`new_ca`/`write`、派生值与表头）、`settings/tests.rs`（设置与球队位置校验）、`lineup/tests.rs`（空位数、排序与筛选规则）。
 
 ### 2. `fm24-game`（FM24 内存访问与刷新编排）
 

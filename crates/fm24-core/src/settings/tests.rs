@@ -1,4 +1,4 @@
-//! 用户设置校验、球队位置解析与旧格式兼容的单元测试。
+//! 用户设置校验与球队位置处理的单元测试。
 
 use super::*;
 
@@ -41,22 +41,6 @@ fn accepts_editable_team_positions_including_zero() {
 }
 
 #[test]
-fn migrates_legacy_team_positions_string() {
-    let text = r#"{"team_positions":"1GK,1DL,2DC,1DR,2DM,1AML,1AMC,1AMR,1ST"}"#;
-    let settings: Settings = serde_json::from_str(text).unwrap();
-    assert_eq!(settings.team_positions.get("GK"), Some(&1));
-    assert_eq!(settings.team_positions.get("DC"), Some(&2));
-    assert_eq!(settings.team_positions.get("SW"), Some(&0));
-    assert_eq!(settings.team_positions.len(), 15);
-    assert!(settings.is_valid());
-
-    let parsed =
-        parse_legacy_team_positions(" 2dc , 1gk, 1dl, 1dr, 2dm, 1aml, 1amc, 1amr, 1st ").unwrap();
-    assert_eq!(parsed.get("DC"), Some(&2));
-    assert_eq!(parsed.get("WBL"), Some(&0));
-}
-
-#[test]
 fn serializes_team_positions_as_position_map() {
     let json = serde_json::to_value(Settings::default()).unwrap();
     assert_eq!(json["max_age"], 24);
@@ -71,15 +55,8 @@ fn serializes_team_positions_as_position_map() {
 }
 
 #[test]
-fn legacy_minimal_settings_serialize_with_all_fields() {
-    let decoded: Settings = serde_json::from_str(r#"{"max_age": 30}"#).unwrap();
-    let json = serde_json::to_value(&decoded).unwrap();
-    assert_eq!(json["max_age"], 30);
-    assert_eq!(json["age_young"], 18);
-    assert_eq!(json["age_mid"], 20);
-    assert_eq!(json["age_old"], 22);
-    assert_eq!(json["ca_gain"], 1);
-    assert_eq!(json["team_positions"].as_object().unwrap().len(), 15);
+fn rejects_incomplete_settings() {
+    assert!(serde_json::from_str::<Settings>(r#"{"max_age": 30}"#).is_err());
 }
 
 #[test]

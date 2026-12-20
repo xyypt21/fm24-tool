@@ -1,17 +1,16 @@
 //! 用户设置：保存在 `%APPDATA%\fm24-tool\settings.json`。
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-use anyhow::{Result, anyhow, bail};
-use serde::{Deserialize, Deserializer, Serialize};
+use anyhow::{Result, bail};
+use serde::{Deserialize, Serialize};
 
 use crate::positions::POSITION_FIELDS;
 
-/// 用户设置；以后增加设置项时直接加字段，旧文件缺失的字段读取时使用默认值。
+/// 用户设置。
 #[derive(Clone, Serialize, Deserialize)]
-#[serde(default)]
 pub struct Settings {
     /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
     pub(crate) max_age: u8,
@@ -24,10 +23,6 @@ pub struct Settings {
     /// 每月 CA 提升量。
     pub(crate) ca_gain: u8,
     /// 球队位置人数：位置缩写 -> 人数，总人数必须为 11。
-    #[serde(
-        default = "build_default_team_positions",
-        deserialize_with = "deserialize_team_positions"
-    )]
     pub(crate) team_positions: BTreeMap<String, u8>,
 }
 
@@ -53,26 +48,6 @@ fn build_default_team_positions() -> BTreeMap<String, u8> {
     .into_iter()
     .map(|(position, count)| (position.to_string(), count))
     .collect()
-}
-
-/// 兼容旧版字符串格式 `1GK,1DL,...`，同时接受新版位置到人数的映射。
-fn deserialize_team_positions<'de, D>(
-    deserializer: D,
-) -> std::result::Result<BTreeMap<String, u8>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Input {
-        Map(BTreeMap<String, u8>),
-        Text(String),
-    }
-
-    match Input::deserialize(deserializer)? {
-        Input::Map(map) => Ok(map),
-        Input::Text(text) => parse_legacy_team_positions(&text).map_err(serde::de::Error::custom),
-    }
 }
 
 impl Default for Settings {
@@ -122,73 +97,16 @@ pub(crate) fn validate_team_positions(positions: &BTreeMap<String, u8>) -> Resul
     Ok(())
 }
 
-/// 解析旧版字符串格式的球队位置设置（如 `1GK,2DC`），缺失的位置按 0 补齐。
-fn parse_legacy_team_positions(value: &str) -> Result<BTreeMap<String, u8>> {
-    let mut positions = build_default_team_positions();
-    for count in positions.values_mut() {
-        *count = 0;
-    }
-    let mut seen = HashSet::new();
-    for part in value.split(',') {
-        let part = part.trim();
-        if part.is_empty() {
-            bail!("球队位置设置包含空项");
-        }
-        let split = part
-            .find(|c: char| !c.is_ascii_digit())
-            .ok_or_else(|| anyhow!("球队位置项缺少位置缩写：{part}"))?;
-        let (count_text, position_text) = part.split_at(split);
-        if count_text.is_empty() {
-            bail!("球队位置项缺少人数：{part}");
-        }
-        let count: u8 = count_text
-            .parse()
-            .map_err(|_| anyhow!("球队位置项人数无效：{part}"))?;
-        let position = position_text.trim().to_ascii_uppercase();
-        if position.is_empty() {
-            bail!("球队位置项缺少位置缩写：{part}");
-        }
-        if count == 0 {
-            bail!("球队位置项人数必须大于 0：{part}");
-        }
-        if !POSITION_FIELDS
-            .iter()
-            .any(|&(_, label)| label == position.as_str())
-        {
-            bail!("未知的位置缩写：{position}");
-        }
-        if !seen.insert(position.clone()) {
-            bail!("球队位置重复：{position}");
-        }
-        positions.insert(position, count);
-    }
-    validate_team_positions(&positions)?;
-    Ok(positions)
-}
-
-/// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并返回默认设置。
-///
-/// 旧文件缺少字段或仍是旧格式时，读取后会补全并写回完整设置。
+/// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并写回。
 pub fn read_settings() -> Settings {
-    let raw = fs::read_to_string(find_settings_path()).ok();
-    let stored = raw
-        .as_deref()
-        .and_then(|text| serde_json::from_str::<Settings>(text).ok())
-        .filter(Settings::is_valid);
-    match stored {
-        Some(settings) => {
-            let serialized = serde_json::to_string(&settings).expect("设置序列化不会失败");
-            if raw.as_deref() == Some(serialized.as_str()) {
-                settings
-            } else {
-                write_settings(settings)
-            }
-        }
-        None => {
+    fs::read_to_string(find_settings_path())
+        .ok()
+        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+        .filter(Settings::is_valid)
+        .unwrap_or_else(|| {
             log::warn!("设置文件缺失或无效，已恢复默认值");
             write_settings(Settings::default())
-        }
-    }
+        })
 }
 
 /// 保存设置；值无效或写入失败时用默认值重新生成并返回实际生效的设置。
