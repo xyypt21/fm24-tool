@@ -81,15 +81,16 @@ impl Session {
                 self.last_save
             );
             self.last_save = save;
-            self.last_game_date = game_date;
-        } else {
-            growth::raise_ca_on_new_month(
-                &self.fm,
-                &mut preview,
-                game_date,
-                &mut self.last_game_date,
-                settings,
-            )?;
+        } else if date::month_advanced(self.last_game_date, game_date)? {
+            let raised = growth::raise_players_ca(&self.fm, &mut preview, settings)?;
+            info!(
+                "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +{}",
+                self.last_game_date.year(),
+                self.last_game_date.month() as u8,
+                game_date.year(),
+                game_date.month() as u8,
+                settings.ca_gain
+            );
             // 跨月时预览球员的 CA 已在内存中提升，把提升后的数据同步回全部球员再生成位置表。
             let raised: HashMap<u64, &Player> =
                 preview.iter().map(|player| (player.addr, player)).collect();
@@ -99,6 +100,7 @@ impl Session {
                 }
             }
         }
+        self.last_game_date = game_date;
         let position_table = lineup::build_position_table(&players, settings)?;
         Ok(Snapshot {
             name,
