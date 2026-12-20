@@ -8,35 +8,46 @@
 - **设置**：年龄上限、三档阈值年龄、每月增量与位置人数均可在网页修改，保存在 `%APPDATA%\fm24-tool\settings.json`。
 - **运行方式**：仅支持 Windows / FM24，访问 `http://127.0.0.1:8080` 并自动打开浏览器；后台线程每 10 秒检查一次，关闭页面不影响监控。
 
-## 目录结构
-
-```text
-fm24-tool/
-├── Cargo.toml              # workspace、共享依赖与 dev 配置
-├── assets/index.html       # 网页 GUI（轮询快照、编辑并自动保存设置）
-├── crates/
-│   ├── fm24-core/          # 纯领域库：无 Windows/进程/HTTP 依赖
-│   │   └── src/            # model/（Player、Snapshot、Table、RuntimeSettings 与派生值）、
-│   │                       # settings/（读写 %APPDATA% 设置）、positions/（15 个位置）、lineup/（位置表）
-│   ├── fm24-game/          # FM24 内存读写与刷新编排
-│   │   └── src/            # game.rs（Session）、offsets、upstream（#[path] 只读引入）、
-│   │                       # game/{date,growth,manager,memory,squad}
-│   └── fm24-tool/          # 可执行程序
-│       └── src/            # main（入口）、monitor（后台线程）、web（HTTP 接口）
-└── upstream/fm-editor/     # 上游 git submodule（只读，不修改）
-```
-
-依赖方向：`fm24-tool` → `fm24-game` → `fm24-core`。
-
 ## 建议阅读顺序
 
-按 crate 逐个阅读：`fm24-core` → `fm24-game` → `fm24-tool`。
+依赖方向为 `fm24-tool` → `fm24-game` → `fm24-core`，建议按 `fm24-core` → `fm24-game` → `fm24-tool` 的顺序逐个 crate 阅读。
 
-1. **`fm24-core`**：`lib.rs` 看导出接口 → `model.rs`（`Player` 与派生值、`Snapshot`）→ `settings.rs`（设置读写与校验）→ `positions.rs` 与 `lineup.rs`（位置表）。
-2. **`fm24-game`**：`lib.rs` → `game.rs`（会话复用与刷新编排）→ `game/{memory,date,manager,squad,growth}.rs`；需要深入上游时看 `upstream.rs` 与 `offsets.rs`。
-3. **`fm24-tool`**：`main.rs` → `monitor.rs`（后台轮询）→ `web.rs` 与 `assets/index.html`（接口与页面）。
+### 1. `fm24-core`（纯领域逻辑，不依赖 Windows、进程或 HTTP）
 
-测试文件为各模块同级的 `tests.rs`；协作约定见 `AGENTS.md`。
+1. **`crates/fm24-core/src/lib.rs`**：crate 入口，声明模块并重导出模型、设置、位置字段与位置表接口，先从这里看整体公开 API。
+2. **`crates/fm24-core/src/model.rs`**：核心数据结构与成长计算。
+   - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 按当前线程设置计算全部派生值，`write` 应用一次提升并同步更新派生值。
+   - `RuntimeSettings`：每轮刷新从设置文件读取配置、更新当前线程设置，并向位置表与日志提供位置人数和每月增量。
+   - `PositionTableRow`、`Table`、`Snapshot`、各表名称与表头常量，以及 `sort_players`（CA 降序、PA 降序、姓名升序）。
+3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的默认值、范围校验与兼容旧版球队位置字符串的解析；`read_settings` 在文件缺失、无效或旧格式时补全并写回完整设置，`write_settings` 原子写入并在失败时恢复默认值；文件位于 `%APPDATA%\fm24-tool\settings.json`。
+4. **`crates/fm24-core/src/positions.rs`**：上游 schema 的 15 个位置字段键与显示缩写及固定顺序，供设置校验、球员读取与位置表共用。
+5. **`crates/fm24-core/src/lineup.rs`**：`build_position_table`，按 `team_positions` 为每个启用位置独立筛选球员，生成带空位数、姓名、年龄与预期 CA/PA 的位置表行。
+6. **单元测试**：`crates/fm24-core/src/model/tests.rs`（年龄阈值、`new_ca`/`write`、派生值与表头）、`settings/tests.rs`（设置校验与旧格式兼容）、`lineup/tests.rs`（空位数、排序与筛选规则）。
+
+### 2. `fm24-game`（FM24 内存访问与刷新编排）
+
+1. **`crates/fm24-game/src/lib.rs`**：游戏库入口，导出 `Session`，并把只读上游模块重导出到 crate 根以供 `#[path]` 引入的源码使用。
+2. **`crates/fm24-game/src/upstream.rs`**：用 `#[path]` 原样引入 `upstream/fm-editor` 所需模块，不修改上游内容，并标记为 `#[doc(hidden)]`。
+3. **`crates/fm24-game/src/offsets.rs`**：本项目补充的内存偏移常量（主教练根指针、球队/球员数组、球员类别与读档检测等），上游 schema 未覆盖或与实机不符的偏移放在这里。
+4. **`crates/fm24-game/src/game.rs`**：`Session` 编排。`attach` 附加 `fm.exe`、校验版本并记录当前游戏月份与读档次数；`refresh` 读取日期与俱乐部球员、加载 `RuntimeSettings`、生成可提升球员预览、检测读档与月份推进、调用提交流程并同步提升后的球员、构建位置表并返回 `Snapshot`。
+5. **`crates/fm24-game/src/game/memory.rs`**：内存读写基础函数、指针数组读取、schema 字段偏移查询与读档次数读取，供主教练、球员与日期模块共用。
+6. **`crates/fm24-game/src/game/date.rs`**：游戏内日期转换为日历日期、判断月份是否恰好推进 1 个月（异常变化报错）以及按游戏内日期计算保留一位小数的年龄。
+7. **`crates/fm24-game/src/game/manager.rs`**：沿主教练根指针定位人类主教练，按主教练 → employment → team → club 读取所控俱乐部全名，再委托 `squad` 读取全部球员。
+8. **`crates/fm24-game/src/game/squad.rs`**：遍历俱乐部自有球队与关联球队（二队/B 队），按对象 vtable 区分普通球员、球员兼职员与虚拟球员并跳过占位对象；读取姓名、生日、CA/PA、15 个位置熟悉度（仅保留熟练度 ≥ 15 的位置并按熟悉度降序排列），构造 `Player` 并对重复球员报错。
+9. **`crates/fm24-game/src/game/growth.rs`**：`preview_players` 按 `new_ca` 筛选可提升球员并排序生成快照；`raise_players_ca` 调用 `Player::write` 提升 CA，写回游戏内存、回读校验并重新排序。
+10. **单元测试**：`crates/fm24-game/src/game/date/tests.rs`，覆盖日期换算、月份推进与年龄计算。
+
+### 3. `fm24-tool`（可执行程序与界面）
+
+1. **`crates/fm24-tool/src/main.rs`**：初始化日志并启动 `web::serve()`，服务启动失败时记录错误并退出。
+2. **`crates/fm24-tool/src/monitor.rs`**：启动后台监视线程，每 10 秒刷新一次共享快照；复用 `Session`，任何读取失败都会丢弃会话并在下轮重试；只在错误内容变化时记录日志。
+3. **`crates/fm24-tool/src/web.rs`**：启动 `127.0.0.1:8080` 上的本地 HTTP 服务并自动打开浏览器；提供主页、静态样式、`/api/snapshot` 快照接口与 `/api/settings` 设置读写接口，处理 JSON 编码与错误响应。
+4. **`assets/index.html`**：网页界面，每 10 秒轮询 `/api/snapshot`，按接口返回的表格名称与表头渲染可提升球员表与位置表，并在年龄阈值、增量或位置人数变化时自动保存设置；`assets/pico.min.css` 为其样式表。
+
+### 4. 其他
+
+- **`AGENTS.md`**：参与维护或二次开发前阅读的协作约定。
+- **`upstream/fm-editor/`**：上游只读 submodule，仅在需要核对字段偏移或进程检测逻辑时查看，不要修改。
 
 ## 构建与运行
 
@@ -46,7 +57,7 @@ cargo test --workspace                     # 运行全部单元测试
 cargo doc --workspace --no-deps --document-private-items --open
 ```
 
-rustdoc 生成在 `target/doc/`（`fm24_core`、`fm24_game`、`fm24_tool`）；上游代码已标记 `#[doc(hidden)]`，不参与文档生成。本地请使用 debug 构建，不要执行 `cargo build --release`。
+rustdoc 生成在 `target/doc/`（`fm24_core`、`fm24_game`、`fm24_tool`）；上游代码不参与文档生成。本地请使用 debug 构建，不要执行 `cargo build --release`。
 
 ## HTTP 接口
 
