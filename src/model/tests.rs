@@ -1,8 +1,6 @@
 //! 球员模型与 CA 增长年龄阈值的单元测试。
 
 use super::*;
-use crate::settings::Settings;
-
 fn player(ca: u16, pa: u16, age: f64) -> Player {
     Player::new(
         0,
@@ -11,7 +9,7 @@ fn player(ca: u16, pa: u16, age: f64) -> Player {
         ca,
         pa,
         age,
-        &Settings::default(),
+        &GrowthRules::default(),
     )
     .unwrap()
 }
@@ -36,14 +34,14 @@ fn ca_limit_follows_age_bands() {
 
 #[test]
 fn preview_and_write_cap_at_age_threshold() {
-    let default = Settings::default();
-    let gain5 = Settings {
+    let default = GrowthRules::default();
+    let gain5 = GrowthRules {
         ca_gain: 5,
-        ..Settings::default()
+        ..GrowthRules::default()
     };
-    let zero_gain = Settings {
+    let zero_gain = GrowthRules {
         ca_gain: 0,
-        ..Settings::default()
+        ..GrowthRules::default()
     };
 
     let mut youngest = player(90, 137, 17.0);
@@ -83,7 +81,7 @@ fn preview_and_write_cap_at_age_threshold() {
 
 #[test]
 fn expected_ca_projects_growth_up_to_one_year() {
-    let settings = Settings::default();
+    let rules = GrowthRules::default();
     let cases = [
         (24.0, 100, 100), // 达到年龄上限：预期 CA 为当前 CA
         (25.5, 100, 100),
@@ -100,7 +98,7 @@ fn expected_ca_projects_growth_up_to_one_year() {
             ca,
             200,
             age,
-            &settings,
+            &rules,
         )
         .unwrap();
         assert_eq!(
@@ -109,9 +107,9 @@ fn expected_ca_projects_growth_up_to_one_year() {
         );
     }
 
-    let faster = Settings {
+    let faster = GrowthRules {
         ca_gain: 3,
-        ..Settings::default()
+        ..GrowthRules::default()
     };
     let current = Player::new(
         0,
@@ -128,7 +126,7 @@ fn expected_ca_projects_growth_up_to_one_year() {
 
 #[test]
 fn expected_pa_projects_growth_up_to_three_years_and_pa() {
-    let settings = Settings::default();
+    let rules = GrowthRules::default();
     let cases = [
         (24.0, 100, 150, 100), // 达到年龄上限：预期 PA 为当前 CA
         (25.5, 100, 150, 100),
@@ -144,7 +142,7 @@ fn expected_pa_projects_growth_up_to_three_years_and_pa() {
             ca,
             pa,
             age,
-            &settings,
+            &rules,
         )
         .unwrap();
         assert_eq!(
@@ -156,12 +154,12 @@ fn expected_pa_projects_growth_up_to_three_years_and_pa() {
 
 #[test]
 fn raising_ca_updates_expected_values() {
-    let settings = Settings::default();
+    let rules = GrowthRules::default();
     let mut young = player(100, 150, 20.0);
     assert_eq!(young.expected_ca, 112);
     assert_eq!(young.expected_pa, 136);
     assert_eq!(young.preview(1), Some(101));
-    assert_eq!(young.write(&settings), Some(101));
+    assert_eq!(young.write(&rules), Some(101));
     assert_eq!(young.expected_ca, 113);
     assert_eq!(young.expected_pa, 137);
 }
@@ -171,7 +169,7 @@ fn write_stops_at_max_age() {
     let mut veteran = player(100, 150, 24.0);
     assert_eq!(veteran.ca_limit, 100);
     assert_eq!(veteran.preview(1), None);
-    assert_eq!(veteran.write(&Settings::default()), None);
+    assert_eq!(veteran.write(&GrowthRules::default()), None);
     assert_eq!(veteran.ca, 100);
 }
 
@@ -204,13 +202,13 @@ fn table_contains_name_headers_and_rows() {
 
 #[test]
 fn custom_age_thresholds_are_used() {
-    let settings = Settings {
+    let rules = GrowthRules {
         max_age: 20,
         age_young: 15,
         age_mid: 17,
         age_old: 19,
         ca_gain: 3,
-        ..Settings::default()
+        ..GrowthRules::default()
     };
     let cases = [
         (14.9, 105), // 70% of 150
@@ -227,7 +225,7 @@ fn custom_age_thresholds_are_used() {
             104,
             150,
             age,
-            &settings,
+            &rules,
         )
         .unwrap();
         assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
@@ -240,10 +238,10 @@ fn custom_age_thresholds_are_used() {
         102,
         150,
         14.9,
-        &settings,
+        &rules,
     )
     .unwrap();
-    assert_eq!(youngest.preview(settings.ca_gain), Some(105));
-    assert_eq!(youngest.write(&settings), Some(105));
-    assert_eq!(youngest.write(&settings), None);
+    assert_eq!(youngest.preview(rules.ca_gain), Some(105));
+    assert_eq!(youngest.write(&rules), Some(105));
+    assert_eq!(youngest.write(&rules), None);
 }

@@ -2,6 +2,9 @@
 
 use std::collections::BTreeMap;
 
+use crate::model::GrowthRules;
+use crate::settings::Settings;
+
 use super::*;
 
 fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
@@ -12,7 +15,7 @@ fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
         ca,
         pa,
         age,
-        &Settings::default(),
+        &GrowthRules::default(),
     )
     .unwrap()
 }
@@ -26,7 +29,7 @@ fn formation(counts: &[(&str, u8)]) -> BTreeMap<String, u8> {
 
 #[test]
 fn default_position_table_has_expected_order_and_slots() {
-    let table = build_position_table(&[], &Settings::default()).unwrap();
+    let table = build_position_table(&[], &Settings::default().team_positions);
     let summary: Vec<(&str, usize)> = table
         .iter()
         .map(|row| (row.position.as_str(), row.slots))
@@ -55,7 +58,7 @@ fn goalkeeper_always_has_two_slots() {
         team_positions: formation(&[("GK", 2), ("ST", 9)]),
         ..Settings::default()
     };
-    let table = build_position_table(&[], &settings).unwrap();
+    let table = build_position_table(&[], &settings.team_positions);
     assert_eq!(table.len(), 2);
     assert_eq!(table[0].position, "GK");
     assert_eq!(table[0].slots, 2);
@@ -72,7 +75,7 @@ fn goalkeeper_picks_by_expected_ca_then_highest_expected_pa() {
         player("GK老将", "GK", 110, 150, 24.0), // 预期 CA 110，预期 PA 110
         player("ST天才", "ST", 140, 200, 15.0), // 不能被选入门将位置
     ];
-    let table = build_position_table(&players, &Settings::default()).unwrap();
+    let table = build_position_table(&players, &Settings::default().team_positions);
     let gk_rows: Vec<&PositionTableRow> = table.iter().filter(|row| row.position == "GK").collect();
     let names: Vec<&str> = gk_rows.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, vec!["GK潜质", "GK年轻"]);
@@ -84,7 +87,7 @@ fn goalkeeper_picks_by_expected_ca_then_highest_expected_pa() {
 #[test]
 fn player_can_appear_in_multiple_positions() {
     let players = vec![player("多面手", "DC/DM", 120, 150, 24.0)];
-    let table = build_position_table(&players, &Settings::default()).unwrap();
+    let table = build_position_table(&players, &Settings::default().team_positions);
     let dc: Vec<&PositionTableRow> = table.iter().filter(|row| row.position == "DC").collect();
     let dm: Vec<&PositionTableRow> = table.iter().filter(|row| row.position == "DM").collect();
     assert_eq!(dc.len(), 1);

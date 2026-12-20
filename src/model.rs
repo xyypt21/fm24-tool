@@ -4,7 +4,27 @@ use anyhow::{Result, bail};
 use serde::Serialize;
 use time::Date;
 
-use crate::settings::Settings;
+/// 球员 CA 成长规则：年龄上限、三档阈值年龄与每月增量。
+#[derive(Clone, Copy)]
+pub(crate) struct GrowthRules {
+    pub(crate) max_age: u8,
+    pub(crate) age_young: u8,
+    pub(crate) age_mid: u8,
+    pub(crate) age_old: u8,
+    pub(crate) ca_gain: u8,
+}
+
+impl Default for GrowthRules {
+    fn default() -> Self {
+        Self {
+            max_age: 24,
+            age_young: 18,
+            age_mid: 20,
+            age_old: 22,
+            ca_gain: 1,
+        }
+    }
+}
 
 /// 球员姓名与能力值。
 #[derive(Clone, Serialize)]
@@ -36,7 +56,7 @@ impl Player {
         ca: u16,
         pa: u16,
         age: f64,
-        settings: &Settings,
+        rules: &GrowthRules,
     ) -> Result<Self> {
         if !(1..=200).contains(&ca) || !(1..=200).contains(&pa) {
             bail!("球员 {name} 能力值超出范围：CA={ca}, PA={pa}");
@@ -48,7 +68,7 @@ impl Player {
             bail!("球员 {name} 年龄超出范围：{age:.1}");
         }
         let (expected_ca, ca_limit, expected_pa) =
-            Self::calculate_derived_values(age, ca, pa, settings);
+            Self::calculate_derived_values(age, ca, pa, rules);
         Ok(Self {
             addr,
             name,
@@ -84,22 +104,22 @@ impl Player {
         age: f64,
         ca: u16,
         pa: u16,
-        settings: &Settings,
+        rules: &GrowthRules,
     ) -> (u16, u16, u16) {
-        let ca_gain = f64::from(settings.ca_gain);
-        let age_span = f64::from(settings.max_age) - age;
+        let ca_gain = f64::from(rules.ca_gain);
+        let age_span = f64::from(rules.max_age) - age;
         let expected_ca =
             (f64::from(ca) + age_span.clamp(0.0, 1.0) * 12.0 * ca_gain).floor() as u16;
         let expected_pa = (f64::from(ca) + age_span.clamp(0.0, 3.0) * 12.0 * ca_gain)
             .floor()
             .min(f64::from(pa)) as u16;
-        let ca_limit = if age < f64::from(settings.age_young) {
+        let ca_limit = if age < f64::from(rules.age_young) {
             u32::from(pa) * 70 / 100
-        } else if age < f64::from(settings.age_mid) {
+        } else if age < f64::from(rules.age_mid) {
             u32::from(pa) * 80 / 100
-        } else if age < f64::from(settings.age_old) {
+        } else if age < f64::from(rules.age_old) {
             u32::from(pa) * 90 / 100
-        } else if age < f64::from(settings.max_age) {
+        } else if age < f64::from(rules.max_age) {
             u32::from(pa)
         } else {
             u32::from(ca)
@@ -115,11 +135,11 @@ impl Player {
     }
 
     /// 按预览结果提升 CA；不能提升时返回 `None`，否则更新 CA 并重算预期 CA、CA 阈值与预期 PA。
-    pub(crate) fn write(&mut self, settings: &Settings) -> Option<u16> {
-        let ca = self.preview(settings.ca_gain)?;
+    pub(crate) fn write(&mut self, rules: &GrowthRules) -> Option<u16> {
+        let ca = self.preview(rules.ca_gain)?;
         self.ca = ca;
         let (expected_ca, ca_limit, expected_pa) =
-            Self::calculate_derived_values(self.age, ca, self.get_pa(), settings);
+            Self::calculate_derived_values(self.age, ca, self.get_pa(), rules);
         self.expected_ca = expected_ca;
         self.ca_limit = ca_limit;
         self.expected_pa = expected_pa;

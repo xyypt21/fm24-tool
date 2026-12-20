@@ -8,6 +8,7 @@ use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::game::POSITION_FIELDS;
+use crate::model::GrowthRules;
 
 /// 用户设置；以后增加设置项时直接加字段，旧文件缺失的字段读取时使用默认值。
 #[derive(Serialize, Deserialize)]
@@ -75,14 +76,33 @@ where
     }
 }
 
+impl From<&Settings> for GrowthRules {
+    fn from(settings: &Settings) -> Self {
+        Self {
+            max_age: settings.max_age,
+            age_young: settings.age_young,
+            age_mid: settings.age_mid,
+            age_old: settings.age_old,
+            ca_gain: settings.ca_gain,
+        }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
+        let GrowthRules {
+            max_age,
+            age_young,
+            age_mid,
+            age_old,
+            ca_gain,
+        } = GrowthRules::default();
         Self {
-            max_age: 24,
-            age_young: 18,
-            age_mid: 20,
-            age_old: 22,
-            ca_gain: 1,
+            max_age,
+            age_young,
+            age_mid,
+            age_old,
+            ca_gain,
             team_positions: build_default_team_positions(),
         }
     }

@@ -5,10 +5,9 @@ use anyhow::{Result, anyhow};
 use super::memory::{lookup_schema_offset, read_pointer_vector, read_u64};
 use super::squad;
 use crate::fields::resolve_sub_ptr;
-use crate::model::Player;
+use crate::model::{GrowthRules, Player};
 use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END};
 use crate::process::FmProcess;
-use crate::settings::Settings;
 use time::Date;
 
 /// 通过全局指针链直接读取人类主教练对象地址。
@@ -39,7 +38,7 @@ fn read_manager_address(fm: &FmProcess) -> Result<u64> {
 pub(crate) fn read_controlled_club(
     fm: &FmProcess,
     today: Date,
-    settings: &Settings,
+    rules: &GrowthRules,
 ) -> Result<(String, Vec<Player>)> {
     let manager = read_manager_address(fm)?;
     let schema = fm.schemas();
@@ -54,6 +53,6 @@ pub(crate) fn read_controlled_club(
     let name_offset = lookup_schema_offset(fm, "c_full_name")? as u64;
     let name_ptr = read_u64(fm, club + name_offset)?;
     let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
-    let players = squad::read_club_players(fm, club, today, settings)?;
+    let players = squad::read_club_players(fm, club, today, rules)?;
     Ok((name, players))
 }

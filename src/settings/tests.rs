@@ -27,6 +27,24 @@ fn default_settings_are_valid() {
 }
 
 #[test]
+fn converts_settings_to_growth_rules() {
+    let settings = Settings {
+        max_age: 30,
+        age_young: 16,
+        age_mid: 18,
+        age_old: 20,
+        ca_gain: 5,
+        team_positions: positions_with(&[]),
+    };
+    let rules = GrowthRules::from(&settings);
+    assert_eq!(rules.max_age, settings.max_age);
+    assert_eq!(rules.age_young, settings.age_young);
+    assert_eq!(rules.age_mid, settings.age_mid);
+    assert_eq!(rules.age_old, settings.age_old);
+    assert_eq!(rules.ca_gain, settings.ca_gain);
+}
+
+#[test]
 fn accepts_editable_team_positions_including_zero() {
     let settings = Settings {
         max_age: 30,

@@ -3,9 +3,8 @@
 use anyhow::{Result, anyhow, bail};
 
 use super::memory::{lookup_schema_offset, read_u16};
-use crate::model::{Player, sort_players};
+use crate::model::{GrowthRules, Player, sort_players};
 use crate::process::FmProcess;
-use crate::settings::Settings;
 
 /// 筛选当前能够按每月增量提升 CA 且提升后不超过阈值的球员，
 /// 保留游戏内实际 CA，不修改 CA 也不写入游戏内存。
@@ -27,12 +26,12 @@ pub(super) fn preview_players(players: &[Player], ca_gain: u8) -> Vec<Player> {
 pub(super) fn raise_players_ca(
     fm: &FmProcess,
     players: &mut [Player],
-    settings: &Settings,
+    rules: &GrowthRules,
 ) -> Result<usize> {
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
     let mut raised = 0;
     for player in players.iter_mut() {
-        let Some(ca) = player.write(settings) else {
+        let Some(ca) = player.write(rules) else {
             continue;
         };
         let address = player.addr + ca_offset;

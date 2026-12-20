@@ -1,10 +1,9 @@
 //! 按球队位置设置筛选球员，生成位置表。
 
-use anyhow::Result;
+use std::collections::BTreeMap;
 
 use super::POSITION_FIELDS;
 use crate::model::{Player, PositionTableRow};
-use crate::settings::{Settings, validate_team_positions};
 
 /// 判断球员是否熟悉指定位置。
 fn can_play(player: &Player, position: &str) -> bool {
@@ -16,12 +15,11 @@ fn can_play(player: &Player, position: &str) -> bool {
 /// 取 `空位数 - 1` 名，再从该位置剩余球员中取预期 PA 最高的一名。
 pub(crate) fn build_position_table(
     players: &[Player],
-    settings: &Settings,
-) -> Result<Vec<PositionTableRow>> {
-    validate_team_positions(&settings.team_positions)?;
+    team_positions: &BTreeMap<String, u8>,
+) -> Vec<PositionTableRow> {
     let mut rows = Vec::new();
     for &(_, position) in POSITION_FIELDS.iter() {
-        let count = settings.team_positions.get(position).copied().unwrap_or(0);
+        let count = team_positions.get(position).copied().unwrap_or(0);
         if count == 0 {
             continue;
         }
@@ -76,7 +74,7 @@ pub(crate) fn build_position_table(
             });
         }
     }
-    Ok(rows)
+    rows
 }
 
 #[cfg(test)]

@@ -9,13 +9,12 @@ use super::memory::{
     lookup_schema_offset, read_bytes, read_pointer_vector, read_u8, read_u16, read_u64,
 };
 use crate::game_date::GameDate;
-use crate::model::{Player, sort_players};
+use crate::model::{GrowthRules, Player, sort_players};
 use crate::offsets::{
     LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
     PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE,
 };
 use crate::process::FmProcess;
-use crate::settings::Settings;
 use time::Date;
 
 /// 上游 schema 中的 15 个位置字段：字段键与显示缩写，顺序固定用于同熟悉度排序。
@@ -80,7 +79,7 @@ fn read_team_players(
     fm: &FmProcess,
     team: u64,
     today: Date,
-    settings: &Settings,
+    rules: &GrowthRules,
 ) -> Result<Vec<Player>> {
     let addresses = read_pointer_vector(fm, team, PLAYERS_BEGIN, PLAYERS_END, "球队球员")?;
 
@@ -113,7 +112,7 @@ fn read_team_players(
         .map_err(|e| anyhow!("球员 0x{addr:X} 生日无效：{e}"))?;
         let age =
             decimal_age(dob, today).map_err(|e| anyhow!("球员 0x{addr:X} 年龄计算失败：{e}"))?;
-        players.push(Player::new(addr, name, positions, ca, pa, age, settings)?);
+        players.push(Player::new(addr, name, positions, ca, pa, age, rules)?);
     }
     Ok(players)
 }
@@ -125,7 +124,7 @@ pub(crate) fn read_club_players(
     fm: &FmProcess,
     club: u64,
     today: Date,
-    settings: &Settings,
+    rules: &GrowthRules,
 ) -> Result<Vec<Player>> {
     let mut teams = read_pointer_vector(fm, club, TEAMS_BEGIN, TEAMS_END, "俱乐部球队")?;
     teams.extend(read_pointer_vector(
@@ -139,7 +138,7 @@ pub(crate) fn read_club_players(
     let mut seen = HashSet::new();
     let mut players = Vec::new();
     for team in teams {
-        for player in read_team_players(fm, team, today, settings)? {
+        for player in read_team_players(fm, team, today, rules)? {
             if !seen.insert(player.addr) {
                 bail!(
                     "球员 {}（0x{:X}）在球队列表中重复出现",
