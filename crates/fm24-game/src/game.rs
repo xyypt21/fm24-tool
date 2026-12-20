@@ -2,12 +2,9 @@
 
 mod date;
 mod growth;
-mod lineup;
 mod manager;
 mod memory;
 mod squad;
-
-pub(crate) use squad::POSITION_FIELDS;
 
 use std::collections::HashMap;
 
@@ -16,17 +13,17 @@ use log::{info, warn};
 use time::Date;
 
 use crate::game_version::GameVersion;
-use crate::model::{
-    PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    RuntimeSettings, Snapshot, Table,
-};
 use crate::process::FmProcess;
+use fm24_core::{
+    PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
+    RuntimeSettings, Snapshot, Table, build_position_table,
+};
 
 /// 与运行中 `fm.exe` 的复用会话：成功读取当前存档状态后创建，复用已附加的
 /// 进程句柄，并保存上次观察到的月份基准与读档次数。
 ///
 /// 任何读取失败都会在后台循环中丢弃会话，下次轮询重新附加。
-pub(crate) struct Session {
+pub struct Session {
     fm: FmProcess,
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Date,
@@ -38,7 +35,7 @@ impl Session {
     /// 附加到运行中的 `fm.exe`，校验游戏版本，并记录当前游戏月份与读档次数。
     ///
     /// 当前无法读取游戏日期（如主菜单）或读档次数时返回错误，调用方稍后重试。
-    pub(crate) fn attach() -> Result<Self> {
+    pub fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
             warn!("当前游戏版本不是 FM24，拒绝读取");
@@ -63,7 +60,7 @@ impl Session {
     ///
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
-    pub(crate) fn refresh(&mut self) -> Result<Snapshot> {
+    pub fn refresh(&mut self) -> Result<Snapshot> {
         let today = self
             .fm
             .game_date()
@@ -101,7 +98,7 @@ impl Session {
             }
         }
         self.last_game_date = game_date;
-        let position_table = lineup::build_position_table(&players, settings.get_team_positions());
+        let position_table = build_position_table(&players, settings.get_team_positions());
         Ok(Snapshot {
             name,
             player_table: Table::new(PLAYER_TABLE_NAME, &PLAYER_TABLE_HEADERS, preview),

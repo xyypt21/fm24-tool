@@ -10,25 +10,25 @@
 // 上游历史注释不满足 rustdoc 校验，仅对其模块内屏蔽相关警告。
 #![allow(rustdoc::broken_intra_doc_links, rustdoc::invalid_html_tags)]
 
-#[path = "../upstream/fm-editor/src/bridge/mod.rs"]
+#[path = "../../../upstream/fm-editor/src/bridge/mod.rs"]
 pub mod bridge;
-#[path = "../upstream/fm-editor/src/cache.rs"]
+#[path = "../../../upstream/fm-editor/src/cache.rs"]
 pub mod cache;
-#[path = "../upstream/fm-editor/src/club.rs"]
+#[path = "../../../upstream/fm-editor/src/club.rs"]
 pub mod club;
-#[path = "../upstream/fm-editor/src/club_policy.rs"]
+#[path = "../../../upstream/fm-editor/src/club_policy.rs"]
 pub mod club_policy;
-#[path = "../upstream/fm-editor/src/fields/mod.rs"]
+#[path = "../../../upstream/fm-editor/src/fields/mod.rs"]
 pub mod fields;
-#[path = "../upstream/fm-editor/src/game_date.rs"]
+#[path = "../../../upstream/fm-editor/src/game_date.rs"]
 pub mod game_date;
-#[path = "../upstream/fm-editor/src/game_version.rs"]
+#[path = "../../../upstream/fm-editor/src/game_version.rs"]
 pub mod game_version;
-#[path = "../upstream/fm-editor/src/person.rs"]
+#[path = "../../../upstream/fm-editor/src/person.rs"]
 pub mod person;
-#[path = "../upstream/fm-editor/src/player.rs"]
+#[path = "../../../upstream/fm-editor/src/player.rs"]
 pub mod player;
-#[path = "../upstream/fm-editor/src/process/mod.rs"]
+#[path = "../../../upstream/fm-editor/src/process/mod.rs"]
 pub mod process;
-#[path = "../upstream/fm-editor/src/staff.rs"]
+#[path = "../../../upstream/fm-editor/src/staff.rs"]
 pub mod staff;

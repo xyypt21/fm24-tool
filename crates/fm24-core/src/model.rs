@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use serde::Serialize;
 use time::Date;
 
-pub(crate) use crate::settings::{Settings, read_settings, write_settings};
+use crate::settings::{Settings, read_settings};
 
 thread_local! {
     /// 当前线程使用的设置，由 `RuntimeSettings::load` 每轮刷新，`Player::new` 构造时读取。
@@ -26,31 +26,31 @@ fn replace_current_settings(settings: Settings) {
 
 /// 球员姓名、能力值与成长派生值。
 #[derive(Clone, Serialize)]
-pub(crate) struct Player {
+pub struct Player {
     /// 仅用于内部去重，不输出到接口。
     #[serde(skip)]
-    pub(crate) addr: u64,
-    pub(crate) name: String,
-    pub(crate) positions: Vec<String>,
-    pub(crate) ca: u16,
-    pub(crate) pa: u16,
+    pub addr: u64,
+    pub name: String,
+    pub positions: Vec<String>,
+    pub ca: u16,
+    pub pa: u16,
     /// 按剩余成长年数（最多 1 年）估算的预期 CA。
-    pub(crate) expected_ca: u16,
+    pub expected_ca: u16,
     /// 当前年龄对应的 CA 阈值，CA 提升不超过该值。
-    pub(crate) limit_ca: u16,
+    pub limit_ca: u16,
     /// 按剩余成长年数（最多 3 年）估算的预期 PA，不超过 PA。
-    pub(crate) expected_pa: u16,
+    pub expected_pa: u16,
     /// 下月提升后的 CA；`None` 表示按当前设置不能提升。
     #[serde(skip)]
-    pub(crate) new_ca: Option<u16>,
+    pub new_ca: Option<u16>,
     /// 球员年龄（保留一位小数），只读展示。
-    pub(crate) age: f64,
+    pub age: f64,
 }
 
 impl Player {
     /// 构造球员，要求 CA、PA 在 1-200 之间且 CA 不大于 PA，年龄在 10-60 岁之间；
     /// 同时按当前设置计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
-    pub(crate) fn new(
+    pub fn new(
         addr: u64,
         name: String,
         positions: Vec<String>,
@@ -96,7 +96,7 @@ impl Player {
     /// 应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
     ///
     /// 提升后按本次增量同步预期 CA、预期 PA，并计算下一次可提升的 CA。
-    pub(crate) fn write(&mut self) -> Option<u16> {
+    pub fn write(&mut self) -> Option<u16> {
         let new_ca = self.new_ca?;
         let gain = new_ca - self.ca;
         self.ca = new_ca;
@@ -137,40 +137,40 @@ fn calculate_derived_values(age: f64, ca: u16, pa: u16, settings: &Settings) -> 
 }
 
 /// 一轮刷新使用的设置快照：读取设置并提供位置人数与增量，同时更新当前线程供 `Player::new` 使用。
-pub(crate) struct RuntimeSettings {
+pub struct RuntimeSettings {
     settings: Settings,
 }
 
 impl RuntimeSettings {
     /// 从设置文件读取当前设置，并更新当前线程供 `Player::new` 使用。
-    pub(crate) fn load() -> Self {
+    pub fn load() -> Self {
         let settings = read_settings();
         replace_current_settings(settings.clone());
         Self { settings }
     }
 
     /// 获取球队位置人数设置。
-    pub(crate) fn get_team_positions(&self) -> &BTreeMap<String, u8> {
+    pub fn get_team_positions(&self) -> &BTreeMap<String, u8> {
         &self.settings.team_positions
     }
 
     /// 获取每月 CA 提升量。
-    pub(crate) fn get_ca_gain(&self) -> u8 {
+    pub fn get_ca_gain(&self) -> u8 {
         self.settings.ca_gain
     }
 }
 
 /// 网页表格：名称、表头与数据行。
 #[derive(Clone, Serialize)]
-pub(crate) struct Table<Row> {
-    pub(crate) name: String,
-    pub(crate) headers: Vec<String>,
-    pub(crate) rows: Vec<Row>,
+pub struct Table<Row> {
+    pub name: String,
+    pub headers: Vec<String>,
+    pub rows: Vec<Row>,
 }
 
 impl<Row> Table<Row> {
     /// 用表格名称、表头与数据行构造表格。
-    pub(crate) fn new(name: &str, headers: &[&str], rows: Vec<Row>) -> Self {
+    pub fn new(name: &str, headers: &[&str], rows: Vec<Row>) -> Self {
         Self {
             name: name.to_string(),
             headers: headers.iter().map(|header| header.to_string()).collect(),
@@ -180,39 +180,39 @@ impl<Row> Table<Row> {
 }
 
 /// 可提升球员表的名称与表头。
-pub(crate) const PLAYER_TABLE_NAME: &str = "可提升球员";
-pub(crate) const PLAYER_TABLE_HEADERS: [&str; 8] = [
+pub const PLAYER_TABLE_NAME: &str = "可提升球员";
+pub const PLAYER_TABLE_HEADERS: [&str; 8] = [
     "姓名", "位置", "年龄", "CA", "预期CA", "阈值", "PA", "预期PA",
 ];
 
 /// 位置表的名称与表头。
-pub(crate) const POSITION_TABLE_NAME: &str = "位置表";
-pub(crate) const POSITION_TABLE_HEADERS: [&str; 6] =
+pub const POSITION_TABLE_NAME: &str = "位置表";
+pub const POSITION_TABLE_HEADERS: [&str; 6] =
     ["位置", "第几位", "球员名字", "年龄", "预期CA", "预期PA"];
 
 /// 球队位置表中的一名球员：位置、空位数、姓名、年龄与预期能力值。
 #[derive(Clone, Serialize)]
-pub(crate) struct PositionTableRow {
-    pub(crate) position: String,
-    pub(crate) slots: usize,
-    pub(crate) name: String,
-    pub(crate) age: f64,
-    pub(crate) expected_ca: u16,
-    pub(crate) expected_pa: u16,
+pub struct PositionTableRow {
+    pub position: String,
+    pub slots: usize,
+    pub name: String,
+    pub age: f64,
+    pub expected_ca: u16,
+    pub expected_pa: u16,
 }
 
 /// 所控俱乐部某一时刻的状态快照：名称、可提升球员表（游戏内实际 CA）、全部球员总数、
 /// 球队位置表及当前游戏日期。
-pub(crate) struct Snapshot {
-    pub(crate) name: String,
-    pub(crate) player_table: Table<Player>,
-    pub(crate) total_players: usize,
-    pub(crate) position_table: Table<PositionTableRow>,
-    pub(crate) game_date: Date,
+pub struct Snapshot {
+    pub name: String,
+    pub player_table: Table<Player>,
+    pub total_players: usize,
+    pub position_table: Table<PositionTableRow>,
+    pub game_date: Date,
 }
 
 /// 按 CA 降序、PA 降序、姓名升序排序，作为界面统一展示顺序。
-pub(crate) fn sort_players(players: &mut [Player]) {
+pub fn sort_players(players: &mut [Player]) {
     players.sort_by(|a, b| {
         b.ca.cmp(&a.ca)
             .then_with(|| b.pa.cmp(&a.pa))

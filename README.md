@@ -7,7 +7,7 @@
 
 ```text
 fm24-tool/
-├── Cargo.toml              # 项目元数据、依赖与 dev 构建配置
+├── Cargo.toml              # workspace 配置、共享依赖与 dev 构建配置
 ├── Cargo.lock              # 依赖版本锁定
 ├── LICENSE                 # GPL-3.0-or-later 许可证
 ├── README.md               # 本帮助文档
@@ -15,55 +15,69 @@ fm24-tool/
 ├── assets/
 │   ├── index.html          # 网页 GUI 模板（HTML/CSS/JS），每 10 秒轮询接口，按模型返回的表格名称与表头渲染可提升球员表（姓名、位置、年龄、CA、预期 CA、阈值、PA、预期 PA）与位置表（位置、第几位、球员名字、年龄、预期 CA、预期 PA），提供每个球队位置独立的人数输入，修改任一设置后自动保存
 │   └── pico.min.css        # Pico CSS 样式表（MIT）
-├── src/
-│   ├── main.rs             # 程序入口：声明模块、重导上游模块、启动网页服务
-│   ├── model.rs            # 数据结构：Player（字段公开，new 按当前设置计算 limit_ca、预期 CA、预期 PA 与下月提升后的 new_ca，write 应用提升并同步派生值）、RuntimeSettings（本轮刷新读取设置、更新当前线程设置并提供位置人数与增量）、PositionTableRow（位置、空位数、姓名、年龄、预期 CA/PA）、Table（名称、表头与数据行，表头定义也在模型中）与 Snapshot，以及界面统一的 CA 降序、PA 降序、姓名升序排序；唯一依赖 settings 模块的模块并转出设置读写接口
-│   ├── model/
-│   │   └── tests.rs        # 球员 CA 年龄阈值、new_ca/write 判定、派生值与表格表头的单元测试
-│   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
-│   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
-│   ├── settings.rs         # 用户设置：Settings 结构与 read_settings / write_settings，保存年龄上限、三档阈值年龄、每月 CA 增量与球队位置映射、兼容旧版球队位置字符串、读取旧文件时补全并写回完整字段、校验球队位置总人数，失败时用默认值重新生成
-│   ├── settings/
-│   │   └── tests.rs        # 设置值有效性（年龄范围与顺序、增量范围）与球队位置映射、旧格式兼容的单元测试
-│   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份、读档检查、快照预览与位置表生成
-│   ├── game/
-│   │   ├── date.rs         # 游戏内日期计算：日历换算、月份推进判断、年龄计算
-│   │   ├── date/
-│   │   │   └── tests.rs    # 日期换算、月份推进与年龄计算的单元测试
-│   │   ├── growth.rs       # 按 Player.new_ca 筛选可提升球员，以及提升 CA、写内存、回读校验、排序（是否跨月由 game.rs 判断）
-│   │   ├── lineup.rs       # 按球队位置各位置独立筛选球员（同一球员可出现在多个位置），生成每个入选球员一行的位置表（位置、空位数、姓名、年龄、预期 CA/PA）
-│   │   ├── lineup/
-│   │   │   └── tests.rs    # 位置表空位数、排序与筛选规则的单元测试
-│   │   ├── manager.rs      # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
-│   │   ├── memory.rs       # 游戏内存读取：基础类型、指针数组、schema 偏移与读档次数（主教练/球队/球员共用）
-│   │   └── squad.rs        # 球队球员读取：遍历自有球队与关联球队（二队/B 队），读取位置熟悉度，构造原始 Player，重复球员报错
-│   ├── web.rs              # 本地 HTTP 服务：主页、只读 GET /api/snapshot 最新快照、GET/POST /api/settings 读写设置文件
-│   └── upstream.rs         # 用 #[path] 原样引入 upstream/fm-editor 所需模块
+├── crates/
+│   ├── fm24-core/          # 纯领域库：模型、设置、位置字段与位置表（无 Windows/进程/HTTP 依赖）
+│   │   ├── Cargo.toml
+│   │   └── src/
+│   │       ├── lib.rs      # 领域模块入口，重导出模型、设置、位置字段与位置表构建
+│   │       ├── model.rs    # 数据结构：Player（字段公开，new 按当前设置计算 limit_ca、预期 CA、预期 PA 与下月提升后的 new_ca，write 应用提升并同步派生值）、RuntimeSettings（本轮刷新读取设置、更新当前线程设置并提供位置人数与增量）、PositionTableRow（位置、空位数、姓名、年龄、预期 CA/PA）、Table（名称、表头与数据行，表头定义也在模型中）与 Snapshot，以及界面统一的 CA 降序、PA 降序、姓名升序排序
+│   │       ├── model/
+│   │       │   └── tests.rs # 球员 CA 年龄阈值、new_ca/write 判定、派生值与表格表头的单元测试
+│   │       ├── settings.rs # 用户设置：Settings 结构与 read_settings / write_settings，保存年龄上限、三档阈值年龄、每月 CA 增量与球队位置映射、兼容旧版球队位置字符串、读取旧文件时补全并写回完整字段、校验球队位置总人数，失败时用默认值重新生成
+│   │       ├── settings/
+│   │       │   └── tests.rs # 设置值有效性（年龄范围与顺序、增量范围）与球队位置映射、旧格式兼容的单元测试
+│   │       ├── positions.rs # 上游 schema 的 15 个位置字段与显示缩写
+│   │       ├── lineup.rs   # 按球队位置各位置独立筛选球员（同一球员可出现在多个位置），生成每个入选球员一行的位置表（位置、空位数、姓名、年龄、预期 CA/PA）
+│   │       └── lineup/
+│   │           └── tests.rs # 位置表空位数、排序与筛选规则的单元测试
+│   ├── fm24-game/          # FM24 内存读取与写入库：进程、偏移、上游适配与刷新编排
+│   │   ├── Cargo.toml
+│   │   └── src/
+│   │       ├── lib.rs      # 游戏库入口：导出 Session，并重导出上游模块供 #[path] 内部引用
+│   │       ├── offsets.rs  # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
+│   │       ├── upstream.rs # 用 #[path] 原样引入 upstream/fm-editor 所需模块
+│   │       ├── game.rs    # 游戏编排：会话复用、状态读取，协调月份、读档检查、快照预览与位置表生成
+│   │       └── game/
+│   │           ├── date.rs # 游戏内日期计算：日历换算、月份推进判断、年龄计算
+│   │           ├── date/
+│   │           │   └── tests.rs # 日期换算、月份推进与年龄计算的单元测试
+│   │           ├── growth.rs # 按 Player.new_ca 筛选可提升球员，以及提升 CA、写内存、回读校验、排序（是否跨月由 game.rs 判断）
+│   │           ├── manager.rs # 主教练控制俱乐部：主教练 -> employment -> team -> club，读取名称与全部球员
+│   │           ├── memory.rs # 游戏内存读取：基础类型、指针数组、schema 偏移与读档次数（主教练/球队/球员共用）
+│   │           └── squad.rs # 球队球员读取：遍历自有球队与关联球队（二队/B 队），读取位置熟悉度，构造原始 Player，重复球员报错
+│   └── fm24-tool/          # 可执行程序：入口、后台监听与网页服务
+│       ├── Cargo.toml
+│       └── src/
+│           ├── main.rs     # 程序入口：启动网页服务
+│           ├── monitor.rs  # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
+│           └── web.rs      # 本地 HTTP 服务：主页、只读 GET /api/snapshot 最新快照、GET/POST /api/settings 读写设置文件
 └── upstream/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台每轮刷新时由 `model::RuntimeSettings` 从该文件读取设置（旧文件缺少字段或仍是旧格式时会补全并写回完整设置），前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员原始信息，`game/date.rs` 按游戏内日期计算年龄并提供月份推进判断，`game.rs` 先通过 `RuntimeSettings` 读取设置并更新模型当前线程设置，读取球员时 `Player::new` 直接按当前设置计算派生值与 `new_ca`，据此判断跨月与读档、决定是否提升，同时把 `RuntimeSettings` 提供的球队位置人数交给位置表构建；`game/growth.rs` 每轮按 `new_ca` 筛选可提升球员作为快照（保留游戏内实际 CA），在收到提升请求时调用 `Player::write` 提升这些球员的 CA 并回读校验。结果以 `model.rs` 中的 `Snapshot`/`Player`/`PositionTableRow`/`Table` 结构发布给网页，快照的 `player_table`（名称“可提升球员”）与 `position_table`（名称“位置表”）均包含 `name`、`headers`、`rows`（表头由模型定义），`web.rs` 的 `GET /api/snapshot` 返回两张表、全部球员总数与预览值，读取失败时返回空行表与错误信息，`assets/index.html` 轮询并按模型返回的名称与表头渲染可提升球员表与位置表，并在任一设置输入框的值变化时自动保存。
+说明：`fm24-core` 不依赖游戏内存或 Windows API；`fm24-game` 依赖 `fm24-core` 并负责内存访问；`fm24-tool` 依赖两者并组装后台监听与网页服务。
+
+核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台每轮刷新时由 `fm24-core` 的 `RuntimeSettings` 从该文件读取设置（旧文件缺少字段或仍是旧格式时会补全并写回完整设置），前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `fm24-game` 的 `offsets.rs` 中以常量补充，`fm24-game` 的 `game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员原始信息，`game/date.rs` 按游戏内日期计算年龄并提供月份推进判断，`game.rs` 先通过 `RuntimeSettings` 读取设置并更新模型当前线程设置，读取球员时 `Player::new` 直接按当前设置计算派生值与 `new_ca`，据此判断跨月与读档、决定是否提升，同时把 `RuntimeSettings` 提供的球队位置人数交给 `fm24-core` 的位置表构建；`game/growth.rs` 每轮按 `new_ca` 筛选可提升球员作为快照（保留游戏内实际 CA），在收到提升请求时调用 `Player::write` 提升这些球员的 CA 并回读校验。结果以 `fm24-core` 的 `Snapshot`/`Player`/`PositionTableRow`/`Table` 结构发布给网页，快照的 `player_table`（名称“可提升球员”）与 `position_table`（名称“位置表”）均包含 `name`、`headers`、`rows`（表头由模型定义），`web.rs` 的 `GET /api/snapshot` 返回两张表、全部球员总数与预览值，读取失败时返回空行表与错误信息，`assets/index.html` 轮询并按模型返回的名称与表头渲染可提升球员表与位置表，并在任一设置输入框的值变化时自动保存。
 
 ## 建议阅读顺序
 
 1. **`README.md`**（本文档）：先了解工具做什么、整体结构。
-2. **`src/offsets.rs`**：了解上游未覆盖、由本项目补充的内存偏移及含义；上游已定义的偏移见 `upstream/fm-editor/src/fields/fm24/`。
-3. **`src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
-4. **`src/model.rs`**：看 `Player`（字段公开，含预期 CA/PA、`limit_ca`、`new_ca`，`new` 按当前设置计算全部派生值，`write` 应用提升）、`RuntimeSettings`（读取设置、更新当前线程设置并提供位置人数与增量）、`PositionTableRow`（单名入选球员的位置、空位数、姓名、年龄、预期 CA/PA）、`Table`（表格名称、表头与数据行）与 `Snapshot` 的输出结构。
-5. **`src/game/memory.rs`**：游戏内存的基础读写、指针数组、schema 字段偏移和读档次数读取。
-6. **`src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
-7. **`src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA 及 CA 阈值，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
-8. **`src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
-9. **`src/game/growth.rs`、`src/game/lineup.rs`**：每轮如何按 `new_ca` 筛选可提升球员；`game.rs` 确认月份推进后如何调用 `raise_players_ca`，用 `Player::write` 提升 CA、回读校验并重新排序；以及如何按 `team_positions` 映射生成位置表（阈值与预期值计算在 `model.rs`）。
-10. **`src/monitor.rs`**：后台线程如何轮询、复用会话、刷新状态（由 model 读取设置）、检测月份与读档并发布结果。
-11. **`src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、球队位置映射如何校验并兼容旧版字符串、失败时重置默认值（文件是前后端唯一交接点）。
-12. **`src/web.rs`**：只读快照接口如何编码 JSON 返回（两张表均输出名称、表头与数据行），以及设置接口如何读写全部设置项。
+2. **`crates/fm24-game/src/offsets.rs`**：了解上游未覆盖、由本项目补充的内存偏移及含义；上游已定义的偏移见 `upstream/fm-editor/src/fields/fm24/`。
+3. **`crates/fm24-game/src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
+4. **`crates/fm24-core/src/model.rs`**：看 `Player`（字段公开，含预期 CA/PA、`limit_ca`、`new_ca`，`new` 按当前设置计算全部派生值，`write` 应用提升）、`RuntimeSettings`（读取设置、更新当前线程设置并提供位置人数与增量）、`PositionTableRow`（单名入选球员的位置、空位数、姓名、年龄、预期 CA/PA）、`Table`（表格名称、表头与数据行）与 `Snapshot` 的输出结构。
+5. **`crates/fm24-game/src/game/memory.rs`**：游戏内存的基础读写、指针数组、schema 字段偏移和读档次数读取。
+6. **`crates/fm24-game/src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
+7. **`crates/fm24-game/src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA 及 CA 阈值，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
+8. **`crates/fm24-game/src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
+9. **`crates/fm24-game/src/game/growth.rs`、`crates/fm24-core/src/lineup.rs`**：每轮如何按 `new_ca` 筛选可提升球员；`game.rs` 确认月份推进后如何调用 `raise_players_ca`，用 `Player::write` 提升 CA、回读校验并重新排序；以及如何按 `team_positions` 映射生成位置表（阈值与预期值计算在 `crates/fm24-core/src/model.rs`）。
+10. **`crates/fm24-tool/src/monitor.rs`**：后台线程如何轮询、复用会话、刷新状态（由 model 读取设置）、检测月份与读档并发布结果。
+11. **`crates/fm24-core/src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、球队位置映射如何校验并兼容旧版字符串、失败时重置默认值（文件是前后端唯一交接点）。
+12. **`crates/fm24-tool/src/web.rs`**：只读快照接口如何编码 JSON 返回（两张表均输出名称、表头与数据行），以及设置接口如何读写全部设置项。
 13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、按模型返回的表格名称和表头渲染可提升球员表与位置表，以及编辑年龄阈值、增量和每个位置人数后自动保存。
-14. **`src/main.rs`**：最后看模块如何组装、上游模块如何重导出。
-15. **`src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
+14. **`crates/fm24-tool/src/main.rs`、`crates/fm24-game/src/lib.rs`**：最后看程序如何组装、上游模块如何在游戏库中重导出。
+15. **`crates/fm24-game/src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
 16. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
-17. **`src/game/date/tests.rs`、`src/model/tests.rs`、`src/settings/tests.rs`**（可选）：需要验证或修改日期、年龄阈值或设置校验逻辑时阅读对应测试。
+17. **`crates/fm24-game/src/game/date/tests.rs`、`crates/fm24-core/src/model/tests.rs`、`crates/fm24-core/src/settings/tests.rs`**（可选）：需要验证或修改日期、年龄阈值或设置校验逻辑时阅读对应测试。
 
 ## 日志
 
@@ -73,7 +87,10 @@ fm24-tool/
 
 ```powershell
 cargo run
+cargo test --workspace
 ```
+
+运行测试需带 `--workspace`，以覆盖 `fm24-core` 与 `fm24-game` 中的单元测试。
 
 启动后会自动打开 `http://127.0.0.1:8080`；也可直接访问：
 
@@ -88,10 +105,10 @@ cargo run
 
 ## API 文档
 
-本项目的类型与函数多为 crate 私有，生成完整文档需要加 `--document-private-items`：
+本项目的部分类型与函数为 crate 私有，生成完整文档需要加 `--document-private-items`：
 
 ```powershell
-cargo doc --no-deps --document-private-items --open
+cargo doc --workspace --no-deps --document-private-items --open
 ```
 
-生成的 HTML 位于 `target/doc/fm24_tool/index.html`。`src/upstream.rs` 通过 `#[path]` 引入的上游代码标记为 `#[doc(hidden)]`，只参与编译，不会出现在生成的文档中。
+生成的 HTML 位于 `target/doc/`，三个 crate 分别为 `fm24_core`、`fm24_game` 与 `fm24_tool`。`crates/fm24-game/src/upstream.rs` 通过 `#[path]` 引入的上游代码标记为 `#[doc(hidden)]`，只参与编译，不会出现在生成的文档中。

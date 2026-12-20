@@ -3,8 +3,8 @@
 use anyhow::{Result, anyhow, bail};
 
 use super::memory::{lookup_schema_offset, read_u16};
-use crate::model::{Player, sort_players};
 use crate::process::FmProcess;
+use fm24_core::{Player, sort_players};
 
 /// 筛选当前能够按每月增量提升 CA 且提升后不超过阈值的球员，
 /// 保留游戏内实际 CA，不修改 CA 也不写入游戏内存。

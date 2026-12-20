@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use anyhow::Result;
 
-use crate::Session;
-use crate::model::Snapshot;
+use fm24_core::Snapshot;
+use fm24_game::Session;
 
 /// 后台轮询间隔：用于刷新页面数据，也用于及时发现月份推进。
 const INTERVAL: Duration = Duration::from_secs(10);

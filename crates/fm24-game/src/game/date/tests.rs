@@ -67,9 +67,15 @@ fn age_uses_exact_calendar_year_length() {
         Date::from_calendar_date(year, time::Month::try_from(month).unwrap(), day).unwrap()
     };
     // 出生 2000-03-01，2025-03-01 满 25 岁，不受闰年天数影响。
-    assert_eq!(decimal_age(date(2000, 3, 1), date(2025, 3, 1)).unwrap(), 25.0);
+    assert_eq!(
+        decimal_age(date(2000, 3, 1), date(2025, 3, 1)).unwrap(),
+        25.0
+    );
     // 出生 2001-03-01，2024-03-01 满 23 岁。
-    assert_eq!(decimal_age(date(2001, 3, 1), date(2024, 3, 1)).unwrap(), 23.0);
+    assert_eq!(
+        decimal_age(date(2001, 3, 1), date(2024, 3, 1)).unwrap(),
+        23.0
+    );
 }
 
 #[test]

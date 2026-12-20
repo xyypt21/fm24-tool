@@ -7,12 +7,12 @@ use std::path::PathBuf;
 use anyhow::{Result, anyhow, bail};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::game::POSITION_FIELDS;
+use crate::positions::POSITION_FIELDS;
 
 /// 用户设置；以后增加设置项时直接加字段，旧文件缺失的字段读取时使用默认值。
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
-pub(crate) struct Settings {
+pub struct Settings {
     /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
     pub(crate) max_age: u8,
     /// 低于该年龄时 CA 阈值为 PA 的 70%（向下截断）。
@@ -169,7 +169,7 @@ fn parse_legacy_team_positions(value: &str) -> Result<BTreeMap<String, u8>> {
 /// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并返回默认设置。
 ///
 /// 旧文件缺少字段或仍是旧格式时，读取后会补全并写回完整设置。
-pub(crate) fn read_settings() -> Settings {
+pub fn read_settings() -> Settings {
     let raw = fs::read_to_string(find_settings_path()).ok();
     let stored = raw
         .as_deref()
@@ -192,7 +192,7 @@ pub(crate) fn read_settings() -> Settings {
 }
 
 /// 保存设置；值无效或写入失败时用默认值重新生成并返回实际生效的设置。
-pub(crate) fn write_settings(mut settings: Settings) -> Settings {
+pub fn write_settings(mut settings: Settings) -> Settings {
     if !settings.is_valid() {
         log::warn!("设置值无效，已恢复默认值");
         settings = Settings::default();

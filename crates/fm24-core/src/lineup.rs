@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use super::POSITION_FIELDS;
 use crate::model::{Player, PositionTableRow};
+use crate::positions::POSITION_FIELDS;
 
 /// 判断球员是否熟悉指定位置。
 fn can_play(player: &Player, position: &str) -> bool {
@@ -13,7 +13,7 @@ fn can_play(player: &Player, position: &str) -> bool {
 /// 按球队位置设置选出每行球员：各位置独立筛选，球员可以出现在多个位置行；
 /// 对每个位置，从全部能踢该位置的球员中按预期 CA 降序、预期 PA 降序、姓名升序
 /// 取 `空位数 - 1` 名，再从该位置剩余球员中取预期 PA 最高的一名。
-pub(crate) fn build_position_table(
+pub fn build_position_table(
     players: &[Player],
     team_positions: &BTreeMap<String, u8>,
 ) -> Vec<PositionTableRow> {

@@ -8,17 +8,17 @@ use serde::Serialize;
 use time::Date;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
-use crate::model::{
+use crate::monitor::{self, Shared};
+use fm24_core::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
     PositionTableRow, Settings, Table, read_settings, write_settings,
 };
-use crate::monitor::{self, Shared};
 
 /// 主页模板。
-const INDEX_HTML: &str = include_str!("../assets/index.html");
+const INDEX_HTML: &str = include_str!("../../../assets/index.html");
 
 /// Pico CSS 样式表。
-const PICO_CSS: &str = include_str!("../assets/pico.min.css");
+const PICO_CSS: &str = include_str!("../../../assets/pico.min.css");
 
 /// 网页 GUI 固定监听端口。
 const PORT: u16 = 8080;

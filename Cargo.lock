@@ -148,19 +148,45 @@ dependencies = [
 ]
 
 [[package]]
-name = "fm24-tool"
+name = "fm24-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "dirs",
- "env_logger",
+ "log",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
+name = "fm24-game"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "dirs",
+ "fm24-core",
  "log",
  "pelite",
  "serde",
  "serde_json",
  "time",
- "tiny_http",
  "windows",
+]
+
+[[package]]
+name = "fm24-tool"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "env_logger",
+ "fm24-core",
+ "fm24-game",
+ "log",
+ "serde",
+ "serde_json",
+ "time",
+ "tiny_http",
 ]
 
 [[package]]

@@ -5,9 +5,9 @@ use anyhow::{Result, anyhow};
 use super::memory::{lookup_schema_offset, read_pointer_vector, read_u64};
 use super::squad;
 use crate::fields::resolve_sub_ptr;
-use crate::model::Player;
 use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END};
 use crate::process::FmProcess;
+use fm24_core::Player;
 use time::Date;
 
 /// 通过全局指针链直接读取人类主教练对象地址。

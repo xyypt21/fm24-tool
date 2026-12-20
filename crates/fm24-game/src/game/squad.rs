@@ -9,32 +9,13 @@ use super::memory::{
     lookup_schema_offset, read_bytes, read_pointer_vector, read_u8, read_u16, read_u64,
 };
 use crate::game_date::GameDate;
-use crate::model::{Player, sort_players};
 use crate::offsets::{
     LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
     PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE,
 };
 use crate::process::FmProcess;
+use fm24_core::{POSITION_FIELDS, Player, sort_players};
 use time::Date;
-
-/// 上游 schema 中的 15 个位置字段：字段键与显示缩写，顺序固定用于同熟悉度排序。
-pub(crate) const POSITION_FIELDS: [(&str, &str); 15] = [
-    ("pos_gk", "GK"),
-    ("pos_sw", "SW"),
-    ("pos_dl", "DL"),
-    ("pos_dc", "DC"),
-    ("pos_dr", "DR"),
-    ("pos_dm", "DM"),
-    ("pos_ml", "ML"),
-    ("pos_mc", "MC"),
-    ("pos_mr", "MR"),
-    ("pos_aml", "AML"),
-    ("pos_amc", "AMC"),
-    ("pos_amr", "AMR"),
-    ("pos_st", "ST"),
-    ("pos_wbl", "WBL"),
-    ("pos_wbr", "WBR"),
-];
 
 /// 读取球员各位置的熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
 fn read_positions(fm: &FmProcess, addr: u64) -> Result<Vec<String>> {

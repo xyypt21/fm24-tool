@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::model::Settings;
+use crate::settings::Settings;
 
 use super::*;
 
