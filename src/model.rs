@@ -32,9 +32,8 @@ pub(crate) struct Player {
 }
 
 impl Player {
-    /// 构造球员，要求 CA、PA 在 1-200 之间且 CA 不大于 PA，年龄在 10-60 岁之间。
-    ///
-    /// 成长派生值默认未计算，读取后需调用 `apply_growth_settings` 按设置填充。
+    /// 构造球员，要求 CA、PA 在 1-200 之间且 CA 不大于 PA，年龄在 10-60 岁之间；
+    /// 同时按设置计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
     pub(crate) fn new(
         addr: u64,
         name: String,
@@ -42,6 +41,7 @@ impl Player {
         ca: u16,
         pa: u16,
         age: f64,
+        settings: &Settings,
     ) -> Result<Self> {
         if !(1..=200).contains(&ca) || !(1..=200).contains(&pa) {
             bail!("球员 {name} 能力值超出范围：CA={ca}, PA={pa}");
@@ -52,28 +52,21 @@ impl Player {
         if !(10.0..=60.0).contains(&age) {
             bail!("球员 {name} 年龄超出范围：{age:.1}");
         }
+        let (expected_ca, limit_ca, expected_pa) =
+            Self::calculate_derived_values(age, ca, pa, settings);
+        let new_ca = Self::calculate_new_ca(ca, limit_ca, u16::from(settings.ca_gain));
         Ok(Self {
             addr,
             name,
             positions,
             ca,
             pa,
-            expected_ca: 0,
-            limit_ca: 0,
-            expected_pa: 0,
-            new_ca: None,
+            expected_ca,
+            limit_ca,
+            expected_pa,
+            new_ca,
             age,
         })
-    }
-
-    /// 按当前设置计算预期 CA、CA 阈值、预期 PA 与下月提升后的 CA。
-    pub(crate) fn apply_growth_settings(&mut self, settings: &Settings) {
-        let (expected_ca, limit_ca, expected_pa) =
-            Self::calculate_derived_values(self.age, self.ca, self.pa, settings);
-        self.expected_ca = expected_ca;
-        self.limit_ca = limit_ca;
-        self.expected_pa = expected_pa;
-        self.new_ca = Self::calculate_new_ca(self.ca, self.limit_ca, u16::from(settings.ca_gain));
     }
 
     /// 计算预期 CA、CA 阈值与预期 PA。
@@ -144,11 +137,9 @@ impl RuntimeSettings {
         }
     }
 
-    /// 按当前设置计算全部球员的成长派生值。
-    pub(crate) fn apply_to_players(&self, players: &mut [Player]) {
-        for player in players {
-            player.apply_growth_settings(&self.settings);
-        }
+    /// 获取只读设置，供读取球员时构造 `Player`。
+    pub(crate) fn get_settings(&self) -> &Settings {
+        &self.settings
     }
 
     /// 获取球队位置人数设置。

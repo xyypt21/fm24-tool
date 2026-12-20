@@ -8,9 +8,16 @@ use super::*;
 
 fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
     let positions = positions.split('/').map(str::to_string).collect();
-    let mut player = Player::new(0, name.to_string(), positions, ca, pa, age).unwrap();
-    player.apply_growth_settings(&Settings::default());
-    player
+    Player::new(
+        0,
+        name.to_string(),
+        positions,
+        ca,
+        pa,
+        age,
+        &Settings::default(),
+    )
+    .unwrap()
 }
 
 fn formation(counts: &[(&str, u8)]) -> BTreeMap<String, u8> {

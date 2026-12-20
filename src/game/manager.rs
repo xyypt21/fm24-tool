@@ -5,7 +5,7 @@ use anyhow::{Result, anyhow};
 use super::memory::{lookup_schema_offset, read_pointer_vector, read_u64};
 use super::squad;
 use crate::fields::resolve_sub_ptr;
-use crate::model::Player;
+use crate::model::{Player, RuntimeSettings};
 use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END};
 use crate::process::FmProcess;
 use time::Date;
@@ -35,7 +35,11 @@ fn read_manager_address(fm: &FmProcess) -> Result<u64> {
 ///
 /// 先沿 `主教练 -> employment -> team -> club` 定位俱乐部，再遍历
 /// 俱乐部下属全部球队，合并球员。主教练位移与子记录偏移取自上游 schema。
-pub(crate) fn read_controlled_club(fm: &FmProcess, today: Date) -> Result<(String, Vec<Player>)> {
+pub(crate) fn read_controlled_club(
+    fm: &FmProcess,
+    today: Date,
+    settings: &RuntimeSettings,
+) -> Result<(String, Vec<Player>)> {
     let manager = read_manager_address(fm)?;
     let schema = fm.schemas();
     let subs = schema.staff_sub_records;
@@ -49,6 +53,6 @@ pub(crate) fn read_controlled_club(fm: &FmProcess, today: Date) -> Result<(Strin
     let name_offset = lookup_schema_offset(fm, "c_full_name")? as u64;
     let name_ptr = read_u64(fm, club + name_offset)?;
     let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
-    let players = squad::read_club_players(fm, club, today)?;
+    let players = squad::read_club_players(fm, club, today, settings)?;
     Ok((name, players))
 }

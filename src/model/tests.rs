@@ -3,17 +3,16 @@
 use super::*;
 
 fn player_with(ca: u16, pa: u16, age: f64, settings: &Settings) -> Player {
-    let mut player = Player::new(
+    Player::new(
         0,
         "测试球员".to_string(),
         vec!["ST".to_string()],
         ca,
         pa,
         age,
+        settings,
     )
-    .unwrap();
-    player.apply_growth_settings(settings);
-    player
+    .unwrap()
 }
 
 fn player(ca: u16, pa: u16, age: f64) -> Player {
