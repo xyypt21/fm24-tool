@@ -70,7 +70,7 @@ impl Session {
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
         let settings = RuntimeSettings::load();
-        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date, &settings)?;
+        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date)?;
         let total_players = players.len();
         let mut preview = growth::preview_players(&players);
 

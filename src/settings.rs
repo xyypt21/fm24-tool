@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::game::POSITION_FIELDS;
 
 /// 用户设置；以后增加设置项时直接加字段，旧文件缺失的字段读取时使用默认值。
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Settings {
     /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
