@@ -9,7 +9,7 @@ use super::memory::{
     lookup_schema_offset, read_bytes, read_pointer_vector, read_u8, read_u16, read_u64,
 };
 use crate::game_date::GameDate;
-use crate::model::{GrowthRules, Player, sort_players};
+use crate::model::{Player, sort_players};
 use crate::offsets::{
     LINKED_TEAMS_BEGIN, LINKED_TEAMS_END, PLAYER_COACH_SHIFT, PLAYER_COACH_VTABLE, PLAYER_VTABLE,
     PLAYERS_BEGIN, PLAYERS_END, TEAMS_BEGIN, TEAMS_END, VIRTUAL_PLAYER_VTABLE,
@@ -74,13 +74,8 @@ fn read_person_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
     }
 }
 
-/// 读取指定球队球员指针数组中的球员信息，并按设置计算每名球员的 CA 阈值。
-fn read_team_players(
-    fm: &FmProcess,
-    team: u64,
-    today: Date,
-    rules: &GrowthRules,
-) -> Result<Vec<Player>> {
+/// 读取指定球队球员指针数组中的原始球员信息。
+fn read_team_players(fm: &FmProcess, team: u64, today: Date) -> Result<Vec<Player>> {
     let addresses = read_pointer_vector(fm, team, PLAYERS_BEGIN, PLAYERS_END, "球队球员")?;
 
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
@@ -112,7 +107,7 @@ fn read_team_players(
         .map_err(|e| anyhow!("球员 0x{addr:X} 生日无效：{e}"))?;
         let age =
             decimal_age(dob, today).map_err(|e| anyhow!("球员 0x{addr:X} 年龄计算失败：{e}"))?;
-        players.push(Player::new(addr, name, positions, ca, pa, age, rules)?);
+        players.push(Player::new(addr, name, positions, ca, pa, age)?);
     }
     Ok(players)
 }
@@ -120,12 +115,7 @@ fn read_team_players(
 /// 读取俱乐部自有球队及关联球队（二队/B 队）的球员并合并，按 CA 降序排列。
 ///
 /// 同一球员不应在球队列表中重复出现；出现重复地址时报错。
-pub(crate) fn read_club_players(
-    fm: &FmProcess,
-    club: u64,
-    today: Date,
-    rules: &GrowthRules,
-) -> Result<Vec<Player>> {
+pub(crate) fn read_club_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec<Player>> {
     let mut teams = read_pointer_vector(fm, club, TEAMS_BEGIN, TEAMS_END, "俱乐部球队")?;
     teams.extend(read_pointer_vector(
         fm,
@@ -138,7 +128,7 @@ pub(crate) fn read_club_players(
     let mut seen = HashSet::new();
     let mut players = Vec::new();
     for team in teams {
-        for player in read_team_players(fm, team, today, rules)? {
+        for player in read_team_players(fm, team, today)? {
             if !seen.insert(player.addr) {
                 bail!(
                     "球员 {}（0x{:X}）在球队列表中重复出现",

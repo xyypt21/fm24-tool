@@ -17,8 +17,8 @@ use time::Date;
 
 use crate::game_version::GameVersion;
 use crate::model::{
-    GrowthRules, PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS,
-    POSITION_TABLE_NAME, Player, Snapshot, Table,
+    PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
+    Snapshot, Table,
 };
 use crate::process::FmProcess;
 use crate::settings::Settings;
@@ -70,10 +70,12 @@ impl Session {
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
-        let rules = GrowthRules::from(settings);
-        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date, &rules)?;
+        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date)?;
+        for player in &mut players {
+            player.apply_growth_settings(settings);
+        }
         let total_players = players.len();
-        let mut preview = growth::preview_players(&players, rules.ca_gain);
+        let mut preview = growth::preview_players(&players);
 
         let save = memory::read_save_mark(&self.fm)?;
         if save != self.last_save {
@@ -83,14 +85,14 @@ impl Session {
             );
             self.last_save = save;
         } else if date::month_advanced(self.last_game_date, game_date)? {
-            let raised = growth::raise_players_ca(&self.fm, &mut preview, &rules)?;
+            let raised = growth::raise_players_ca(&self.fm, &mut preview)?;
             info!(
                 "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +{}",
                 self.last_game_date.year(),
                 self.last_game_date.month() as u8,
                 game_date.year(),
                 game_date.month() as u8,
-                rules.ca_gain
+                settings.ca_gain
             );
             // 跨月时预览球员的 CA 已在内存中提升，把提升后的数据同步回全部球员再生成位置表。
             let raised: HashMap<u64, &Player> =

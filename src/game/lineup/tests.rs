@@ -2,22 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use crate::model::GrowthRules;
 use crate::settings::Settings;
 
 use super::*;
 
 fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
-    Player::new(
-        0,
-        name.to_string(),
-        positions.to_string(),
-        ca,
-        pa,
-        age,
-        &GrowthRules::default(),
-    )
-    .unwrap()
+    let mut player = Player::new(0, name.to_string(), positions.to_string(), ca, pa, age).unwrap();
+    player.apply_growth_settings(&Settings::default());
+    player
 }
 
 fn formation(counts: &[(&str, u8)]) -> BTreeMap<String, u8> {
