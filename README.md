@@ -61,23 +61,40 @@ fm24-tool/
 
 ## 建议阅读顺序
 
-1. **`README.md`**（本文档）：先了解工具做什么、整体结构。
-2. **`crates/fm24-game/src/offsets.rs`**：了解上游未覆盖、由本项目补充的内存偏移及含义；上游已定义的偏移见 `upstream/fm-editor/src/fields/fm24/`。
-3. **`crates/fm24-game/src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查，不需要看懂完整内存偏移）。
+先读本文档了解工具功能与整体结构，再按依赖方向逐个 crate 阅读：`fm24-core` → `fm24-game` → `fm24-tool`。
+
+### 1. `fm24-core`
+
+1. **`crates/fm24-core/src/lib.rs`**：先看领域 crate 对外导出了哪些模型、设置与位置表接口，以及模块划分。
+2. **`crates/fm24-core/src/positions.rs`**：上游 schema 的 15 个位置字段与显示缩写。
+3. **`crates/fm24-core/src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、球队位置映射如何校验并兼容旧版字符串、失败时重置默认值（文件是前后端唯一交接点）。
 4. **`crates/fm24-core/src/model.rs`**：看 `Player`（字段公开，含预期 CA/PA、`limit_ca`、`new_ca`，`new` 按当前设置计算全部派生值，`write` 应用提升）、`RuntimeSettings`（读取设置、更新当前线程设置并提供位置人数与增量）、`PositionTableRow`（单名入选球员的位置、空位数、姓名、年龄、预期 CA/PA）、`Table`（表格名称、表头与数据行）与 `Snapshot` 的输出结构。
+5. **`crates/fm24-core/src/lineup.rs`**：如何按 `team_positions` 映射生成位置表（阈值与预期值计算在 `model.rs`）。
+6. **测试（可选）**：`crates/fm24-core/src/model/tests.rs`、`settings/tests.rs`、`lineup/tests.rs`，分别对应年龄阈值与派生值、设置校验与旧格式兼容、位置表筛选规则。
+
+### 2. `fm24-game`
+
+1. **`crates/fm24-game/src/lib.rs`**：游戏 crate 入口，了解 `Session` 导出与上游模块如何重导出。
+2. **`crates/fm24-game/src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找通过 `#[path]` 引入的上游文件。
+3. **`crates/fm24-game/src/offsets.rs`**：了解上游未覆盖、由本项目补充的内存偏移及含义；上游已定义的偏移见 `upstream/fm-editor/src/fields/fm24/`。
+4. **`crates/fm24-game/src/game.rs`**：编排流程（会话复用、状态读取、月份与读档检查、快照与位置表生成，不需要看懂完整内存偏移）。
 5. **`crates/fm24-game/src/game/memory.rs`**：游戏内存的基础读写、指针数组、schema 字段偏移和读档次数读取。
-6. **`crates/fm24-game/src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
-7. **`crates/fm24-game/src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA 及 CA 阈值，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
-8. **`crates/fm24-game/src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
-9. **`crates/fm24-game/src/game/growth.rs`、`crates/fm24-core/src/lineup.rs`**：每轮如何按 `new_ca` 筛选可提升球员；`game.rs` 确认月份推进后如何调用 `raise_players_ca`，用 `Player::write` 提升 CA、回读校验并重新排序；以及如何按 `team_positions` 映射生成位置表（阈值与预期值计算在 `crates/fm24-core/src/model.rs`）。
-10. **`crates/fm24-tool/src/monitor.rs`**：后台线程如何轮询、复用会话、刷新状态（由 model 读取设置）、检测月份与读档并发布结果。
-11. **`crates/fm24-core/src/settings.rs`**：`Settings` 结构（以后可加字段）以及 `read_settings` / `write_settings` 如何读写 `%APPDATA%\fm24-tool\settings.json`、球队位置映射如何校验并兼容旧版字符串、失败时重置默认值（文件是前后端唯一交接点）。
-12. **`crates/fm24-tool/src/web.rs`**：只读快照接口如何编码 JSON 返回（两张表均输出名称、表头与数据行），以及设置接口如何读写全部设置项。
-13. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、按模型返回的表格名称和表头渲染可提升球员表与位置表，以及编辑年龄阈值、增量和每个位置人数后自动保存。
-14. **`crates/fm24-tool/src/main.rs`、`crates/fm24-game/src/lib.rs`**：最后看程序如何组装、上游模块如何在游戏库中重导出。
-15. **`crates/fm24-game/src/upstream.rs`**（可选）：需要深入上游 `fm-editor` 时，从这里查找被引入的上游文件。
-16. **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
-17. **`crates/fm24-game/src/game/date/tests.rs`、`crates/fm24-core/src/model/tests.rs`、`crates/fm24-core/src/settings/tests.rs`**（可选）：需要验证或修改日期、年龄阈值或设置校验逻辑时阅读对应测试。
+6. **`crates/fm24-game/src/game/date.rs`**：游戏内日期换算、月份推进判断（只能逐月推进，异常变化报错）及年龄计算。
+7. **`crates/fm24-game/src/game/manager.rs`**：主教练控制俱乐部读取，理解主教练 → employment → team → club 的定位及名称读取。
+8. **`crates/fm24-game/src/game/squad.rs`**：球员读取流程，理解自有球队与关联球队（二队/B 队）指针数组 → 按对象 vtable 判断球员类别（`ACTUAL_PLAYER` 偏移 0，`ACTUAL_PLAYER_AND_NON_PLAYER` 偏移 `0xF0`，`VIRTUAL_PLAYER` 占位对象跳过，其余未知类别报错）→ 球员地址/姓名/生日/CA/PA 及 CA 阈值，重复球员报错；人员信息块后移的类别直接从后移后的地址读取，偏移存入 `Player` 但不输出。
+9. **`crates/fm24-game/src/game/growth.rs`**：每轮如何按 `new_ca` 筛选可提升球员；`game.rs` 确认月份推进后如何调用 `raise_players_ca`，用 `Player::write` 提升 CA、回读校验并重新排序。
+10. **测试（可选）**：`crates/fm24-game/src/game/date/tests.rs`，验证日期换算、月份推进与年龄计算。
+
+### 3. `fm24-tool`
+
+1. **`crates/fm24-tool/src/main.rs`**：程序入口如何启动网页服务。
+2. **`crates/fm24-tool/src/monitor.rs`**：后台线程如何轮询、复用会话、刷新状态（由模型读取设置）、检测月份与读档并发布结果。
+3. **`crates/fm24-tool/src/web.rs`**：只读快照接口如何编码 JSON 返回（两张表均输出名称、表头与数据行），以及设置接口如何读写全部设置项。
+4. **`assets/index.html`**：前端页面如何轮询 `/api/snapshot`、按模型返回的表格名称和表头渲染可提升球员表与位置表，以及编辑年龄阈值、增量和每个位置人数后自动保存。
+
+### 4. 其他
+
+- **`AGENTS.md`**（可选）：参与维护或二次开发前阅读协作约束。
 
 ## 日志
 
