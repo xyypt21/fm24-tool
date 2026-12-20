@@ -1,4 +1,4 @@
-//! 用户设置：保存在 `%APPDATA%\fm24-tool\settings.json`。
+//! 用户设置：保存在 `%APPDATA%\fm24-tool\settings.toml`。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::positions::POSITION_FIELDS;
 
 /// 默认设置模板，与网页界面同放在 `assets/` 下。
-const DEFAULT_SETTINGS: &str = include_str!("../../../assets/settings.json");
+const DEFAULT_SETTINGS: &str = include_str!("../../../assets/settings.toml");
 
 /// 用户设置。
 #[derive(Clone, Serialize, Deserialize)]
@@ -31,7 +31,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        serde_json::from_str(DEFAULT_SETTINGS).expect("默认设置模板一定是有效 JSON")
+        toml::from_str(DEFAULT_SETTINGS).expect("默认设置模板一定是有效 TOML")
     }
 }
 
@@ -73,7 +73,7 @@ pub(crate) fn validate_team_positions(positions: &BTreeMap<String, u8>) -> Resul
 pub fn read_settings() -> Settings {
     fs::read_to_string(find_settings_path())
         .ok()
-        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+        .and_then(|text| toml::from_str::<Settings>(&text).ok())
         .filter(Settings::is_valid)
         .unwrap_or_else(|| {
             log::warn!("设置文件缺失或无效，已恢复默认值");
@@ -92,7 +92,7 @@ pub fn write_settings(mut settings: Settings) -> Settings {
         let result: Result<()> = (|| {
             fs::create_dir_all(path.parent().expect("设置文件一定有父目录"))?;
             let temp = path.with_extension("tmp");
-            fs::write(&temp, serde_json::to_string(&settings)?)?;
+            fs::write(&temp, toml::to_string(&settings)?)?;
             fs::rename(temp, path)?;
             Ok(())
         })();
@@ -107,13 +107,13 @@ pub fn write_settings(mut settings: Settings) -> Settings {
     settings
 }
 
-/// 返回 `%APPDATA%\fm24-tool\settings.json` 路径。
+/// 返回 `%APPDATA%\fm24-tool\settings.toml` 路径。
 fn find_settings_path() -> PathBuf {
     let appdata = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(dirs::config_dir)
         .unwrap_or_else(std::env::temp_dir);
-    appdata.join("fm24-tool").join("settings.json")
+    appdata.join("fm24-tool").join("settings.toml")
 }
 
 #[cfg(test)]

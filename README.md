@@ -5,7 +5,7 @@
 - **球员信息**：姓名、位置、年龄、CA/PA、预期 CA/PA 与 CA 阈值。
 - **CA 成长**：每月按 `ca_gain`（默认 1）提升，不超过年龄阈值；低于三档阈值年龄（默认 18/20/22）时阈值为 PA 的 70%/80%/90%，低于年龄上限（默认 24）时为 PA 的 100%，达到上限后为当前 CA。只有月份真正推进时才写回内存并回读校验；检测到读档会重置月份基准。
 - **位置表**：按 15 个位置各自人数（默认 11 人阵型，总人数必须为 11）独立筛选球员，入选规则为预期 CA 降序、预期 PA 降序、姓名升序，最后一名取剩余球员中预期 PA 最高者。
-- **设置**：年龄上限、三档阈值年龄、每月增量与位置人数均可在网页修改，保存在 `%APPDATA%\fm24-tool\settings.json`。
+- **设置**：年龄上限、三档阈值年龄、每月增量与位置人数均可在网页修改，保存在 `%APPDATA%\fm24-tool\settings.toml`。
 - **运行方式**：仅支持 Windows / FM24，访问 `http://127.0.0.1:8080` 并自动打开浏览器；后台线程每 10 秒检查一次，关闭页面不影响监控。
 
 ## 建议阅读顺序
@@ -19,7 +19,7 @@
    - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 按当前线程设置计算全部派生值，`write` 应用一次提升并同步更新派生值。
    - `RuntimeSettings`：每轮刷新从设置文件读取配置、更新当前线程设置，并向位置表与日志提供位置人数和每月增量。
    - `PositionTableRow`、`Table`、`Snapshot`、各表名称与表头常量，以及 `sort_players`（CA 降序、PA 降序、姓名升序）。
-3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的范围校验（年龄、增量、球队位置人数），默认值读取 `assets/settings.json`；`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并在失败时恢复默认值；用户设置文件位于 `%APPDATA%\fm24-tool\settings.json`。
+3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的范围校验（年龄、增量、球队位置人数），默认值读取 `assets/settings.toml`；`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并在失败时恢复默认值；用户设置以 TOML 格式保存在 `%APPDATA%\fm24-tool\settings.toml`。
 4. **`crates/fm24-core/src/positions.rs`**：上游 schema 的 15 个位置字段键与显示缩写及固定顺序，供设置校验、球员读取与位置表共用。
 5. **`crates/fm24-core/src/lineup.rs`**：`build_position_table`，按 `team_positions` 为每个启用位置独立筛选球员，生成带空位数、姓名、年龄与预期 CA/PA 的位置表行。
 6. **单元测试**：`crates/fm24-core/src/model/tests.rs`（年龄阈值、`new_ca`/`write`、派生值与表头）、`settings/tests.rs`（设置与球队位置校验）、`lineup/tests.rs`（空位数、排序与筛选规则）。

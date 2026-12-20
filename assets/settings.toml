@@ -1,0 +1,29 @@
+# fm24-tool 默认设置模板。
+# 用户修改后的设置保存在 %APPDATA%\fm24-tool\settings.toml。
+
+# CA 增长年龄上限：达到或超过该年龄不再提升 CA（10-60 岁）。
+max_age = 24
+# 低于三档阈值年龄时，CA 阈值分别为 PA 的 70%/80%/90%。
+age_young = 18
+age_mid = 20
+age_old = 22
+# 每月 CA 提升量（1-200）。
+ca_gain = 1
+
+# 球队位置人数；总人数必须为 11。
+[team_positions]
+GK = 1
+SW = 0
+DL = 1
+DC = 2
+DR = 1
+DM = 2
+ML = 0
+MC = 0
+MR = 0
+AML = 1
+AMC = 1
+AMR = 1
+ST = 1
+WBL = 0
+WBR = 0

@@ -42,21 +42,22 @@ fn accepts_editable_team_positions_including_zero() {
 
 #[test]
 fn serializes_team_positions_as_position_map() {
-    let json = serde_json::to_value(Settings::default()).unwrap();
-    assert_eq!(json["max_age"], 24);
-    assert_eq!(json["age_young"], 18);
-    assert_eq!(json["age_mid"], 20);
-    assert_eq!(json["age_old"], 22);
-    assert_eq!(json["ca_gain"], 1);
-    assert_eq!(json["team_positions"]["GK"], 1);
-    assert_eq!(json["team_positions"]["SW"], 0);
-    let decoded: Settings = serde_json::from_value(json).unwrap();
+    let text = toml::to_string(&Settings::default()).unwrap();
+    let value: toml::Value = toml::from_str(&text).unwrap();
+    assert_eq!(value["max_age"].as_integer(), Some(24));
+    assert_eq!(value["age_young"].as_integer(), Some(18));
+    assert_eq!(value["age_mid"].as_integer(), Some(20));
+    assert_eq!(value["age_old"].as_integer(), Some(22));
+    assert_eq!(value["ca_gain"].as_integer(), Some(1));
+    assert_eq!(value["team_positions"]["GK"].as_integer(), Some(1));
+    assert_eq!(value["team_positions"]["SW"].as_integer(), Some(0));
+    let decoded: Settings = toml::from_str(&text).unwrap();
     assert_eq!(decoded.team_positions.get("DC"), Some(&2));
 }
 
 #[test]
 fn rejects_incomplete_settings() {
-    assert!(serde_json::from_str::<Settings>(r#"{"max_age": 30}"#).is_err());
+    assert!(toml::from_str::<Settings>("max_age = 30").is_err());
 }
 
 #[test]
