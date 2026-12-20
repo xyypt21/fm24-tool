@@ -10,7 +10,6 @@ use anyhow::Result;
 
 use crate::Session;
 use crate::model::Snapshot;
-use crate::settings::{self, Settings};
 
 /// 后台轮询间隔：用于刷新页面数据，也用于及时发现月份推进。
 const INTERVAL: Duration = Duration::from_secs(10);
@@ -25,8 +24,7 @@ pub(crate) fn start() -> Shared {
     thread::spawn(move || {
         let mut session = None;
         loop {
-            let settings = settings::read_settings();
-            publish(&worker, refresh_session(&mut session, &settings));
+            publish(&worker, refresh_session(&mut session));
             thread::sleep(INTERVAL);
         }
     });
@@ -34,14 +32,11 @@ pub(crate) fn start() -> Shared {
 }
 
 /// 复用当前会话刷新状态，月份推进时提升 CA；尚无会话时先附加，失败则丢弃会话。
-fn refresh_session(session: &mut Option<Session>, settings: &Settings) -> Result<Snapshot> {
+fn refresh_session(session: &mut Option<Session>) -> Result<Snapshot> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
-    let result = session
-        .as_mut()
-        .expect("会话已在上面初始化")
-        .refresh(settings);
+    let result = session.as_mut().expect("会话已在上面初始化").refresh();
     if result.is_err() {
         *session = None;
     }

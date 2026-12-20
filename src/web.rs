@@ -10,10 +10,9 @@ use tiny_http::{Header, Method, Response, Server, StatusCode};
 
 use crate::model::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    PositionTableRow, Table,
+    PositionTableRow, Settings, Table, read_settings, write_settings,
 };
 use crate::monitor::{self, Shared};
-use crate::settings::{self, Settings};
 
 /// 主页模板。
 const INDEX_HTML: &str = include_str!("../assets/index.html");
@@ -102,7 +101,7 @@ fn save_settings_json(request: &mut tiny_http::Request) -> (StatusCode, String) 
             return format_error_json(StatusCode(400), format!("请求格式无效：{error}"));
         }
     };
-    let saved = settings::write_settings(input);
+    let saved = write_settings(input);
     (
         StatusCode(200),
         serde_json::to_string(&SettingsResponse {
@@ -153,7 +152,7 @@ fn handle_request(mut request: tiny_http::Request, shared: &Shared) {
             "Method Not Allowed".to_string(),
         ),
         "/api/settings" if request.method() == &Method::Get => {
-            let saved = settings::read_settings();
+            let saved = read_settings();
             (
                 StatusCode(200),
                 "application/json; charset=utf-8",

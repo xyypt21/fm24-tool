@@ -1,10 +1,12 @@
 //! 读取结果的数据结构。
 
+use std::collections::BTreeMap;
+
 use anyhow::{Result, bail};
 use serde::Serialize;
 use time::Date;
 
-use crate::settings::Settings;
+pub(crate) use crate::settings::{Settings, read_settings, write_settings};
 
 /// 球员姓名、能力值与成长派生值。
 #[derive(Clone, Serialize)]
@@ -19,7 +21,7 @@ pub(crate) struct Player {
     /// 按剩余成长年数（最多 1 年）估算的预期 CA。
     pub(crate) expected_ca: u16,
     /// 当前年龄对应的 CA 阈值，CA 提升不超过该值。
-    pub(crate) ca_limit: u16,
+    pub(crate) limit_ca: u16,
     /// 按剩余成长年数（最多 3 年）估算的预期 PA，不超过 PA。
     pub(crate) expected_pa: u16,
     /// 下月提升后的 CA；`None` 表示按当前设置不能提升。
@@ -57,7 +59,7 @@ impl Player {
             ca,
             pa,
             expected_ca: 0,
-            ca_limit: 0,
+            limit_ca: 0,
             expected_pa: 0,
             new_ca: None,
             age,
@@ -66,12 +68,12 @@ impl Player {
 
     /// 按当前设置计算预期 CA、CA 阈值、预期 PA 与下月提升后的 CA。
     pub(crate) fn apply_growth_settings(&mut self, settings: &Settings) {
-        let (expected_ca, ca_limit, expected_pa) =
+        let (expected_ca, limit_ca, expected_pa) =
             Self::calculate_derived_values(self.age, self.ca, self.pa, settings);
         self.expected_ca = expected_ca;
-        self.ca_limit = ca_limit;
+        self.limit_ca = limit_ca;
         self.expected_pa = expected_pa;
-        self.new_ca = Self::calculate_new_ca(self.ca, self.ca_limit, u16::from(settings.ca_gain));
+        self.new_ca = Self::calculate_new_ca(self.ca, self.limit_ca, u16::from(settings.ca_gain));
     }
 
     /// 计算预期 CA、CA 阈值与预期 PA。
@@ -95,7 +97,7 @@ impl Player {
         let expected_pa = (f64::from(ca) + age_span.clamp(0.0, 3.0) * 12.0 * ca_gain)
             .floor()
             .min(f64::from(pa)) as u16;
-        let ca_limit = if age < f64::from(settings.age_young) {
+        let limit_ca = if age < f64::from(settings.age_young) {
             u32::from(pa) * 70 / 100
         } else if age < f64::from(settings.age_mid) {
             u32::from(pa) * 80 / 100
@@ -106,13 +108,13 @@ impl Player {
         } else {
             u32::from(ca)
         } as u16;
-        (expected_ca, ca_limit, expected_pa)
+        (expected_ca, limit_ca, expected_pa)
     }
 
     /// 计算一次 CA 提升后的 CA；增量为 0 或提升后超过阈值时返回 `None`。
-    fn calculate_new_ca(ca: u16, ca_limit: u16, ca_gain: u16) -> Option<u16> {
+    fn calculate_new_ca(ca: u16, limit_ca: u16, ca_gain: u16) -> Option<u16> {
         let new_ca = ca.saturating_add(ca_gain);
-        (ca_gain > 0 && new_ca <= ca_limit).then_some(new_ca)
+        (ca_gain > 0 && new_ca <= limit_ca).then_some(new_ca)
     }
 
     /// 应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
@@ -124,8 +126,39 @@ impl Player {
         self.ca = new_ca;
         self.expected_ca += gain;
         self.expected_pa = self.expected_pa.saturating_add(gain).min(self.pa);
-        self.new_ca = Self::calculate_new_ca(self.ca, self.ca_limit, gain);
+        self.new_ca = Self::calculate_new_ca(self.ca, self.limit_ca, gain);
         Some(new_ca)
+    }
+}
+
+/// 一轮刷新使用的设置快照，统一读取设置并应用到球员。
+pub(crate) struct RuntimeSettings {
+    settings: Settings,
+}
+
+impl RuntimeSettings {
+    /// 从设置文件读取当前设置。
+    pub(crate) fn load() -> Self {
+        Self {
+            settings: read_settings(),
+        }
+    }
+
+    /// 按当前设置计算全部球员的成长派生值。
+    pub(crate) fn apply_to_players(&self, players: &mut [Player]) {
+        for player in players {
+            player.apply_growth_settings(&self.settings);
+        }
+    }
+
+    /// 获取球队位置人数设置。
+    pub(crate) fn get_team_positions(&self) -> &BTreeMap<String, u8> {
+        &self.settings.team_positions
+    }
+
+    /// 获取每月 CA 提升量。
+    pub(crate) fn get_ca_gain(&self) -> u8 {
+        self.settings.ca_gain
     }
 }
 

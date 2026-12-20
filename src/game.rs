@@ -18,10 +18,9 @@ use time::Date;
 use crate::game_version::GameVersion;
 use crate::model::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    Snapshot, Table,
+    RuntimeSettings, Snapshot, Table,
 };
 use crate::process::FmProcess;
-use crate::settings::Settings;
 
 /// 与运行中 `fm.exe` 的复用会话：成功读取当前存档状态后创建，复用已附加的
 /// 进程句柄，并保存上次观察到的月份基准与读档次数。
@@ -64,16 +63,15 @@ impl Session {
     ///
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
-    pub(crate) fn refresh(&mut self, settings: &Settings) -> Result<Snapshot> {
+    pub(crate) fn refresh(&mut self) -> Result<Snapshot> {
         let today = self
             .fm
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
         let (name, mut players) = manager::read_controlled_club(&self.fm, game_date)?;
-        for player in &mut players {
-            player.apply_growth_settings(settings);
-        }
+        let settings = RuntimeSettings::load();
+        settings.apply_to_players(&mut players);
         let total_players = players.len();
         let mut preview = growth::preview_players(&players);
 
@@ -92,7 +90,7 @@ impl Session {
                 self.last_game_date.month() as u8,
                 game_date.year(),
                 game_date.month() as u8,
-                settings.ca_gain
+                settings.get_ca_gain()
             );
             // 跨月时预览球员的 CA 已在内存中提升，把提升后的数据同步回全部球员再生成位置表。
             let raised: HashMap<u64, &Player> =
@@ -104,7 +102,7 @@ impl Session {
             }
         }
         self.last_game_date = game_date;
-        let position_table = lineup::build_position_table(&players, &settings.team_positions);
+        let position_table = lineup::build_position_table(&players, settings.get_team_positions());
         Ok(Snapshot {
             name,
             player_table: Table::new(PLAYER_TABLE_NAME, &PLAYER_TABLE_HEADERS, preview),

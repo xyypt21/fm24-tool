@@ -1,7 +1,6 @@
 //! 球员模型与 CA 增长年龄阈值的单元测试。
 
 use super::*;
-use crate::settings::Settings;
 
 fn player_with(ca: u16, pa: u16, age: f64, settings: &Settings) -> Player {
     let mut player = Player::new(
@@ -22,7 +21,7 @@ fn player(ca: u16, pa: u16, age: f64) -> Player {
 }
 
 #[test]
-fn ca_limit_follows_age_bands() {
+fn limit_ca_follows_age_bands() {
     let cases = [
         (17.9, 95),  // 70% of 137 = 95.9，向下截断
         (18.0, 109), // 80% of 137 = 109.6
@@ -35,7 +34,7 @@ fn ca_limit_follows_age_bands() {
     ];
     for (age, limit) in cases {
         let current = player(100, 137, age);
-        assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
+        assert_eq!(current.limit_ca, limit, "年龄 {age} 的阈值应为 {limit}");
     }
 }
 
@@ -51,7 +50,7 @@ fn new_ca_and_write_cap_at_age_threshold() {
     };
 
     let mut youngest = player_with(90, 137, 17.0, &gain5);
-    assert_eq!(youngest.ca_limit, 95);
+    assert_eq!(youngest.limit_ca, 95);
     assert_eq!(youngest.new_ca, Some(95));
     assert_eq!(youngest.ca, 90);
     assert_eq!(youngest.write(), Some(95));
@@ -60,19 +59,19 @@ fn new_ca_and_write_cap_at_age_threshold() {
     assert_eq!(youngest.write(), None);
 
     let mut young = player_with(104, 137, 18.0, &gain5);
-    assert_eq!(young.ca_limit, 109);
+    assert_eq!(young.limit_ca, 109);
     assert_eq!(young.new_ca, Some(109));
     assert_eq!(young.write(), Some(109));
     assert_eq!(young.write(), None);
 
     let mut older = player_with(118, 137, 21.9, &gain5);
-    assert_eq!(older.ca_limit, 123);
+    assert_eq!(older.limit_ca, 123);
     assert_eq!(older.new_ca, Some(123));
     assert_eq!(older.write(), Some(123));
     assert_eq!(older.write(), None);
 
     let mut adult = player_with(132, 137, 22.0, &gain5);
-    assert_eq!(adult.ca_limit, 137);
+    assert_eq!(adult.limit_ca, 137);
     assert_eq!(adult.new_ca, Some(137));
     assert_eq!(adult.write(), Some(137));
     assert_eq!(adult.write(), None);
@@ -151,7 +150,7 @@ fn raising_ca_updates_expected_values() {
 #[test]
 fn write_stops_at_max_age() {
     let mut veteran = player(100, 150, 24.0);
-    assert_eq!(veteran.ca_limit, 100);
+    assert_eq!(veteran.limit_ca, 100);
     assert_eq!(veteran.new_ca, None);
     assert_eq!(veteran.write(), None);
     assert_eq!(veteran.ca, 100);
@@ -196,7 +195,7 @@ fn custom_age_thresholds_are_used() {
     ];
     for (age, limit) in cases {
         let current = player_with(104, 150, age, &settings);
-        assert_eq!(current.ca_limit, limit, "年龄 {age} 的阈值应为 {limit}");
+        assert_eq!(current.limit_ca, limit, "年龄 {age} 的阈值应为 {limit}");
     }
 
     let mut youngest = player_with(102, 150, 14.9, &settings);
