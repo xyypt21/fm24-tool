@@ -24,25 +24,48 @@ pub(super) fn preview_players(players: &[Player], ca_gain: u8) -> Vec<Player> {
     preview
 }
 
-/// 游戏月份推进 1 个月时，提升预览中的球员 CA 并写入游戏内存、回读校验。
+/// 游戏月份推进 1 个月时，提升球员 CA 并写入游戏内存、回读校验。
 ///
-/// 同月不处理，预览中的 CA 保持不变；月份不是恰好下一个月时返回错误，不提升 CA。
+/// 同月不处理，球员 CA 保持不变；月份不是恰好下一个月时返回错误，也不提升 CA。
 pub(super) fn raise_ca_on_new_month(
     fm: &FmProcess,
-    preview: &mut [Player],
+    players: &mut [Player],
     date: Date,
     last_game_date: &mut Date,
     settings: &Settings,
 ) -> Result<()> {
     let previous = *last_game_date;
-    let advance = month_advanced(previous, date)?;
+    let advanced = month_advanced(previous, date)?;
     *last_game_date = date;
-    if !advance {
+    if !advanced {
         return Ok(());
     }
 
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
-    let raised = write_players_ca(fm, preview, ca_offset, settings)?;
+    let mut raised = 0;
+    for player in players.iter_mut() {
+        let Some(ca) = player.write(settings) else {
+            continue;
+        };
+        let address = player.addr + ca_offset;
+        let describe_failure = |action: &str| {
+            format!(
+                "已提升 {raised} 名球员后，球员 {} 的 CA {action}",
+                player.name
+            )
+        };
+        fm.write_bytes(address, &ca.to_le_bytes())
+            .map_err(|error| anyhow!("{}：{error}", describe_failure("写入失败")))?;
+        let actual = read_u16(fm, address)
+            .map_err(|error| anyhow!("{}：{error}", describe_failure("回读失败")))?;
+        if actual != ca {
+            bail!(
+                "{}：期望 {ca}，实际 {actual}",
+                describe_failure("回读校验失败")
+            );
+        }
+        raised += 1;
+    }
     info!(
         "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +{}",
         previous.year(),
@@ -51,42 +74,8 @@ pub(super) fn raise_ca_on_new_month(
         date.month() as u8,
         settings.ca_gain
     );
-    sort_players(preview);
-    Ok(())
-}
-
-/// 先通过 `Player::write` 提升预览球员 CA，再写入游戏内存并回读校验，返回写入人数。
-fn write_players_ca(
-    fm: &FmProcess,
-    players: &mut [Player],
-    ca_offset: u64,
-    settings: &Settings,
-) -> Result<usize> {
-    let mut written = 0;
-    for player in players {
-        let Some(ca) = player.write(settings) else {
-            continue;
-        };
-        let addr = player.addr + ca_offset;
-        fm.write_bytes(addr, &ca.to_le_bytes()).map_err(|e| {
-            anyhow!(
-                "已提升 {written} 名球员后，球员 {} 的 CA 写入失败：{e}",
-                player.name
-            )
-        })?;
-        let actual = read_u16(fm, addr).map_err(|e| {
-            anyhow!(
-                "已提升 {written} 名球员后，球员 {} 的 CA 回读失败：{e}",
-                player.name
-            )
-        })?;
-        if actual != ca {
-            bail!(
-                "已提升 {written} 名球员后，球员 {} 的 CA 回读校验失败：期望 {ca}，实际 {actual}",
-                player.name
-            );
-        }
-        written += 1;
+    if raised > 0 {
+        sort_players(players);
     }
-    Ok(written)
+    Ok(())
 }
