@@ -95,7 +95,7 @@
       const row = document.createElement('tr');
       row.append(
         cell(player.name),
-        cell(player.positions || '-'),
+        cell(player.positions && player.positions.length ? player.positions.join('/') : '-'),
         cell(player.age.toFixed(1)),
         cell(player.ca),
         cell(player.expected_ca),

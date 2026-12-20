@@ -7,7 +7,7 @@ use crate::model::{Player, PositionTableRow};
 
 /// 判断球员是否熟悉指定位置。
 fn can_play(player: &Player, position: &str) -> bool {
-    player.positions.split('/').any(|item| item == position)
+    player.positions.iter().any(|item| item == position)
 }
 
 /// 按球队位置设置选出每行球员：各位置独立筛选，球员可以出现在多个位置行；

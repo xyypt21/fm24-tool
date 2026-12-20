@@ -36,8 +36,8 @@ pub(crate) const POSITION_FIELDS: [(&str, &str); 15] = [
     ("pos_wbr", "WBR"),
 ];
 
-/// 读取球员各位置的熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序拼接缩写。
-fn read_positions(fm: &FmProcess, addr: u64) -> Result<String> {
+/// 读取球员各位置的熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
+fn read_positions(fm: &FmProcess, addr: u64) -> Result<Vec<String>> {
     let mut positions = Vec::new();
     for (index, &(key, label)) in POSITION_FIELDS.iter().enumerate() {
         let offset = lookup_schema_offset(fm, key)? as u64;
@@ -49,9 +49,8 @@ fn read_positions(fm: &FmProcess, addr: u64) -> Result<String> {
     positions.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     Ok(positions
         .iter()
-        .map(|&(_, _, label)| label)
-        .collect::<Vec<_>>()
-        .join("/"))
+        .map(|&(_, _, label)| label.to_string())
+        .collect())
 }
 
 /// 按对象 vtable 判断球员类别，返回人员信息块偏移。

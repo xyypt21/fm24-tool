@@ -13,7 +13,7 @@ pub(crate) struct Player {
     #[serde(skip)]
     pub(crate) addr: u64,
     pub(crate) name: String,
-    pub(crate) positions: String,
+    pub(crate) positions: Vec<String>,
     pub(crate) ca: u16,
     pub(crate) pa: u16,
     /// 按剩余成长年数（最多 1 年）估算的预期 CA。
@@ -36,7 +36,7 @@ impl Player {
     pub(crate) fn new(
         addr: u64,
         name: String,
-        positions: String,
+        positions: Vec<String>,
         ca: u16,
         pa: u16,
         age: f64,
