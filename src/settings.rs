@@ -167,13 +167,23 @@ fn parse_legacy_team_positions(value: &str) -> Result<BTreeMap<String, u8>> {
 }
 
 /// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并返回默认设置。
+///
+/// 旧文件缺少字段或仍是旧格式时，读取后会补全并写回完整设置。
 pub(crate) fn read_settings() -> Settings {
-    let stored = fs::read_to_string(find_settings_path())
-        .ok()
-        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+    let raw = fs::read_to_string(find_settings_path()).ok();
+    let stored = raw
+        .as_deref()
+        .and_then(|text| serde_json::from_str::<Settings>(text).ok())
         .filter(Settings::is_valid);
     match stored {
-        Some(settings) => settings,
+        Some(settings) => {
+            let serialized = serde_json::to_string(&settings).expect("设置序列化不会失败");
+            if raw.as_deref() == Some(serialized.as_str()) {
+                settings
+            } else {
+                write_settings(settings)
+            }
+        }
         None => {
             log::warn!("设置文件缺失或无效，已恢复默认值");
             write_settings(Settings::default())

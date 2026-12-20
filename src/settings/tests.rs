@@ -59,10 +59,27 @@ fn migrates_legacy_team_positions_string() {
 #[test]
 fn serializes_team_positions_as_position_map() {
     let json = serde_json::to_value(Settings::default()).unwrap();
+    assert_eq!(json["max_age"], 24);
+    assert_eq!(json["age_young"], 18);
+    assert_eq!(json["age_mid"], 20);
+    assert_eq!(json["age_old"], 22);
+    assert_eq!(json["ca_gain"], 1);
     assert_eq!(json["team_positions"]["GK"], 1);
     assert_eq!(json["team_positions"]["SW"], 0);
     let decoded: Settings = serde_json::from_value(json).unwrap();
     assert_eq!(decoded.team_positions.get("DC"), Some(&2));
+}
+
+#[test]
+fn legacy_minimal_settings_serialize_with_all_fields() {
+    let decoded: Settings = serde_json::from_str(r#"{"max_age": 30}"#).unwrap();
+    let json = serde_json::to_value(&decoded).unwrap();
+    assert_eq!(json["max_age"], 30);
+    assert_eq!(json["age_young"], 18);
+    assert_eq!(json["age_mid"], 20);
+    assert_eq!(json["age_old"], 22);
+    assert_eq!(json["ca_gain"], 1);
+    assert_eq!(json["team_positions"].as_object().unwrap().len(), 15);
 }
 
 #[test]

@@ -22,7 +22,7 @@ fm24-tool/
 │   │   └── tests.rs        # 球员 CA 年龄阈值、new_ca/write 判定、派生值与表格表头的单元测试
 │   ├── monitor.rs          # 后台监视线程：定期读取俱乐部状态、检测月份与读档并提升 CA，发布最新结果
 │   ├── offsets.rs          # 上游 schema 未覆盖的 FM24 内存偏移常量（主教练根指针、球队/球员数组、球员类别、读档检测等）
-│   ├── settings.rs         # 用户设置：Settings 结构与 read_settings / write_settings，保存年龄上限、三档阈值年龄、每月 CA 增量与球队位置映射、兼容旧版球队位置字符串、校验球队位置总人数，失败时用默认值重新生成
+│   ├── settings.rs         # 用户设置：Settings 结构与 read_settings / write_settings，保存年龄上限、三档阈值年龄、每月 CA 增量与球队位置映射、兼容旧版球队位置字符串、读取旧文件时补全并写回完整字段、校验球队位置总人数，失败时用默认值重新生成
 │   ├── settings/
 │   │   └── tests.rs        # 设置值有效性（年龄范围与顺序、增量范围）与球队位置映射、旧格式兼容的单元测试
 │   ├── game.rs             # 游戏编排：会话复用、状态读取，协调月份、读档检查、快照预览与位置表生成
@@ -43,7 +43,7 @@ fm24-tool/
     └── fm-editor/          # 上游 barak14/fm-editor 的 git submodule（只读，不修改）
 ```
 
-核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台监视线程每轮从该文件读取设置，前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员原始信息，`game/date.rs` 按游戏内日期计算年龄并提供月份推进判断，`game.rs` 调用 `Player::apply_growth_settings` 按设置计算球员派生值与 `new_ca` 并据此判断跨月与读档、决定是否提升，同时把 `Settings.team_positions` 交给位置表构建；`game/growth.rs` 每轮按 `new_ca` 筛选可提升球员作为快照（保留游戏内实际 CA），在收到提升请求时调用 `Player::write` 提升这些球员的 CA 并回读校验。结果以 `model.rs` 中的 `Snapshot`/`Player`/`PositionTableRow`/`Table` 结构发布给网页，快照的 `player_table`（名称“可提升球员”）与 `position_table`（名称“位置表”）均包含 `name`、`headers`、`rows`（表头由模型定义），`web.rs` 的 `GET /api/snapshot` 返回两张表、全部球员总数与预览值，读取失败时返回空行表与错误信息，`assets/index.html` 轮询并按模型返回的名称与表头渲染可提升球员表与位置表，并在任一设置输入框的值变化时自动保存。
+核心流程：`main.rs` 启动 `web::serve()`，网页设置接口只负责读写 `%APPDATA%\fm24-tool\settings.json`（默认年龄上限 24 岁、三档阈值年龄 18/20/22 岁、每月 CA 增量 1），后台监视线程每轮从该文件读取设置（旧文件缺少字段或仍是旧格式时会补全并写回完整设置），前后端不共享运行时设置状态。`monitor.rs` 启动后台监视线程，网页只读取最新结果、不访问游戏内存。后台线程在附加成功后复用同一个 `fm.exe` 会话，任何读取失败都会丢弃会话并在下个循环重新附加（主菜单下会持续尝试附加，直到进入存档），内存偏移优先取自上游 schema（人类主教练位移、employment/team/club 子记录、俱乐部全名字段、球员 CA/PA/生日字段等），上游未覆盖或与实机不符的偏移在 `offsets.rs` 中以常量补充，`game/manager.rs` 沿主教练指针链定位其控制的俱乐部并读取全名，再由 `game/squad.rs` 遍历俱乐部自有球队及关联球队（二队/B 队）读取球员原始信息，`game/date.rs` 按游戏内日期计算年龄并提供月份推进判断，`game.rs` 调用 `Player::apply_growth_settings` 按设置计算球员派生值与 `new_ca` 并据此判断跨月与读档、决定是否提升，同时把 `Settings.team_positions` 交给位置表构建；`game/growth.rs` 每轮按 `new_ca` 筛选可提升球员作为快照（保留游戏内实际 CA），在收到提升请求时调用 `Player::write` 提升这些球员的 CA 并回读校验。结果以 `model.rs` 中的 `Snapshot`/`Player`/`PositionTableRow`/`Table` 结构发布给网页，快照的 `player_table`（名称“可提升球员”）与 `position_table`（名称“位置表”）均包含 `name`、`headers`、`rows`（表头由模型定义），`web.rs` 的 `GET /api/snapshot` 返回两张表、全部球员总数与预览值，读取失败时返回空行表与错误信息，`assets/index.html` 轮询并按模型返回的名称与表头渲染可提升球员表与位置表，并在任一设置输入框的值变化时自动保存。
 
 ## 建议阅读顺序
 
