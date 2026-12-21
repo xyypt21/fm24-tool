@@ -3,16 +3,20 @@
 use super::*;
 
 fn player_with(ca: u16, pa: u16, age: f64, settings: &Settings) -> Player {
-    build_player(
-        0,
-        "测试球员".to_string(),
-        vec!["ST".to_string()],
+    let (expected_ca, limit_ca, expected_pa, new_ca) =
+        calculate_derived_values(age, ca, pa, settings);
+    Player {
+        addr: 0,
+        name: "测试球员".to_string(),
+        positions: vec!["ST".to_string()],
         ca,
         pa,
+        expected_ca,
+        limit_ca,
+        expected_pa,
+        new_ca,
         age,
-        settings,
-    )
-    .unwrap()
+    }
 }
 
 fn player(ca: u16, pa: u16, age: f64) -> Player {

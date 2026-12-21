@@ -42,13 +42,29 @@ impl Player {
         pa: u16,
         age: f64,
     ) -> Result<Self> {
-        build_player(addr, name, positions, ca, pa, age, &read_settings())
-    }
-
-    /// 计算一次 CA 提升后的 CA；增量为 0 或提升后超过阈值时返回 `None`。
-    fn calculate_new_ca(ca: u16, limit_ca: u16, ca_gain: u16) -> Option<u16> {
-        let new_ca = ca.saturating_add(ca_gain);
-        (ca_gain > 0 && new_ca <= limit_ca).then_some(new_ca)
+        if !(1..=200).contains(&ca) || !(1..=200).contains(&pa) {
+            bail!("球员 {name} 能力值超出范围：CA={ca}, PA={pa}");
+        }
+        if ca > pa {
+            bail!("球员 {name} 的 CA 大于 PA：CA={ca}, PA={pa}");
+        }
+        if !(10.0..=60.0).contains(&age) {
+            bail!("球员 {name} 年龄超出范围：{age:.1}");
+        }
+        let (expected_ca, limit_ca, expected_pa, new_ca) =
+            calculate_derived_values(age, ca, pa, &read_settings());
+        Ok(Self {
+            addr,
+            name,
+            positions,
+            ca,
+            pa,
+            expected_ca,
+            limit_ca,
+            expected_pa,
+            new_ca,
+            age,
+        })
     }
 
     /// 应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
@@ -60,47 +76,13 @@ impl Player {
         self.ca = new_ca;
         self.expected_ca += gain;
         self.expected_pa = self.expected_pa.saturating_add(gain).min(self.pa);
-        self.new_ca = Self::calculate_new_ca(self.ca, self.limit_ca, gain);
+        let next_ca = self.ca.saturating_add(gain);
+        self.new_ca = (next_ca <= self.limit_ca).then_some(next_ca);
         Some(new_ca)
     }
 }
 
-/// 按指定设置构造球员，供 `Player::new` 与测试使用。
-pub(crate) fn build_player(
-    addr: u64,
-    name: String,
-    positions: Vec<String>,
-    ca: u16,
-    pa: u16,
-    age: f64,
-    settings: &Settings,
-) -> Result<Player> {
-    if !(1..=200).contains(&ca) || !(1..=200).contains(&pa) {
-        bail!("球员 {name} 能力值超出范围：CA={ca}, PA={pa}");
-    }
-    if ca > pa {
-        bail!("球员 {name} 的 CA 大于 PA：CA={ca}, PA={pa}");
-    }
-    if !(10.0..=60.0).contains(&age) {
-        bail!("球员 {name} 年龄超出范围：{age:.1}");
-    }
-    let (expected_ca, limit_ca, expected_pa) = calculate_derived_values(age, ca, pa, settings);
-    let new_ca = Player::calculate_new_ca(ca, limit_ca, u16::from(settings.ca_gain));
-    Ok(Player {
-        addr,
-        name,
-        positions,
-        ca,
-        pa,
-        expected_ca,
-        limit_ca,
-        expected_pa,
-        new_ca,
-        age,
-    })
-}
-
-/// 计算预期 CA、CA 阈值与预期 PA。
+/// 计算预期 CA、CA 阈值、预期 PA 与下月提升后的 CA。
 ///
 /// - 预期 CA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
 ///   `min(年龄上限 - 年龄, 1) * 12 * 每月增量`，向下取整。
@@ -108,7 +90,13 @@ pub(crate) fn build_player(
 ///   低于年龄上限时为 PA 的 100%，达到年龄上限时为当前 CA。
 /// - 预期 PA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
 ///   `min(年龄上限 - 年龄, 3) * 12 * 每月增量`，向下取整且不超过 PA。
-fn calculate_derived_values(age: f64, ca: u16, pa: u16, settings: &Settings) -> (u16, u16, u16) {
+/// - 下月提升后的 CA：每月增量为 0 或提升后超过阈值时为 `None`。
+pub(crate) fn calculate_derived_values(
+    age: f64,
+    ca: u16,
+    pa: u16,
+    settings: &Settings,
+) -> (u16, u16, u16, Option<u16>) {
     let ca_gain = f64::from(settings.ca_gain);
     let age_span = f64::from(settings.max_age) - age;
     let expected_ca = (f64::from(ca) + age_span.clamp(0.0, 1.0) * 12.0 * ca_gain).floor() as u16;
@@ -126,7 +114,9 @@ fn calculate_derived_values(age: f64, ca: u16, pa: u16, settings: &Settings) -> 
     } else {
         u32::from(ca)
     } as u16;
-    (expected_ca, limit_ca, expected_pa)
+    let new_ca = ca.saturating_add(u16::from(settings.ca_gain));
+    let new_ca = (settings.ca_gain > 0 && new_ca <= limit_ca).then_some(new_ca);
+    (expected_ca, limit_ca, expected_pa, new_ca)
 }
 
 /// 一轮刷新使用的设置快照：读取设置并提供位置人数与增量。
