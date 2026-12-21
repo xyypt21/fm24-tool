@@ -15,20 +15,20 @@ pub struct Player {
     #[serde(skip)]
     pub addr: u64,
     pub name: String,
-    pub(crate) positions: Vec<String>,
-    pub(crate) ca: u16,
-    pub(crate) pa: u16,
+    pub positions: Vec<String>,
+    pub ca: u16,
+    pub pa: u16,
     /// 按剩余成长年数（最多 1 年）估算的预期 CA。
-    pub(crate) expected_ca: u16,
+    pub expected_ca: u16,
     /// 当前年龄对应的 CA 阈值，CA 提升不超过该值。
-    pub(crate) limit_ca: u16,
+    pub limit_ca: u16,
     /// 按剩余成长年数（最多 3 年）估算的预期 PA，不超过 PA。
-    pub(crate) expected_pa: u16,
+    pub expected_pa: u16,
     /// 下月提升后的 CA；`None` 表示按当前设置不能提升。
     #[serde(skip)]
     pub new_ca: Option<u16>,
     /// 球员年龄（保留一位小数），只读展示。
-    pub(crate) age: f64,
+    pub age: f64,
 }
 
 impl Player {
