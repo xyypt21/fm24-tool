@@ -13,7 +13,7 @@ use crate::positions::POSITION_FIELDS;
 const DEFAULT_SETTINGS: &str = include_str!("../../../assets/settings.toml");
 
 /// 用户设置。
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Settings {
     /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
     pub(crate) max_age: u8,

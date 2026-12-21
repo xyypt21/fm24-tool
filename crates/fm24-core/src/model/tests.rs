@@ -3,14 +3,14 @@
 use super::*;
 
 fn player_with(ca: u16, pa: u16, age: f64, settings: &Settings) -> Player {
-    replace_current_settings(settings.clone());
-    Player::new(
+    build_player(
         0,
         "测试球员".to_string(),
         vec!["ST".to_string()],
         ca,
         pa,
         age,
+        settings,
     )
     .unwrap()
 }

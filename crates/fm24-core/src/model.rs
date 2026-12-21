@@ -1,6 +1,5 @@
 //! 读取结果的数据结构。
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use anyhow::{Result, bail};
@@ -8,21 +7,6 @@ use serde::Serialize;
 use time::Date;
 
 use crate::settings::{Settings, read_settings};
-
-thread_local! {
-    /// 当前线程使用的设置，由 `RuntimeSettings::load` 每轮刷新，`Player::new` 构造时读取。
-    static CURRENT_SETTINGS: RefCell<Settings> = RefCell::new(Settings::default());
-}
-
-/// 用当前线程的设置执行操作。
-fn with_current_settings<R>(f: impl FnOnce(&Settings) -> R) -> R {
-    CURRENT_SETTINGS.with(|settings| f(&settings.borrow()))
-}
-
-/// 替换当前线程的设置。
-fn replace_current_settings(settings: Settings) {
-    CURRENT_SETTINGS.with(|current| *current.borrow_mut() = settings);
-}
 
 /// 球员姓名、能力值与成长派生值。
 #[derive(Clone, Serialize)]
@@ -49,7 +33,7 @@ pub struct Player {
 
 impl Player {
     /// 构造球员，要求 CA、PA 在 1-200 之间且 CA 不大于 PA，年龄在 10-60 岁之间；
-    /// 同时按当前设置计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
+    /// 同时自动读取设置文件计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
     pub fn new(
         addr: u64,
         name: String,
@@ -58,33 +42,7 @@ impl Player {
         pa: u16,
         age: f64,
     ) -> Result<Self> {
-        if !(1..=200).contains(&ca) || !(1..=200).contains(&pa) {
-            bail!("球员 {name} 能力值超出范围：CA={ca}, PA={pa}");
-        }
-        if ca > pa {
-            bail!("球员 {name} 的 CA 大于 PA：CA={ca}, PA={pa}");
-        }
-        if !(10.0..=60.0).contains(&age) {
-            bail!("球员 {name} 年龄超出范围：{age:.1}");
-        }
-        let (expected_ca, limit_ca, expected_pa, new_ca) = with_current_settings(|settings| {
-            let (expected_ca, limit_ca, expected_pa) =
-                calculate_derived_values(age, ca, pa, settings);
-            let new_ca = Self::calculate_new_ca(ca, limit_ca, u16::from(settings.ca_gain));
-            (expected_ca, limit_ca, expected_pa, new_ca)
-        });
-        Ok(Self {
-            addr,
-            name,
-            positions,
-            ca,
-            pa,
-            expected_ca,
-            limit_ca,
-            expected_pa,
-            new_ca,
-            age,
-        })
+        build_player(addr, name, positions, ca, pa, age, &read_settings())
     }
 
     /// 计算一次 CA 提升后的 CA；增量为 0 或提升后超过阈值时返回 `None`。
@@ -105,6 +63,41 @@ impl Player {
         self.new_ca = Self::calculate_new_ca(self.ca, self.limit_ca, gain);
         Some(new_ca)
     }
+}
+
+/// 按指定设置构造球员，供 `Player::new` 与测试使用。
+pub(crate) fn build_player(
+    addr: u64,
+    name: String,
+    positions: Vec<String>,
+    ca: u16,
+    pa: u16,
+    age: f64,
+    settings: &Settings,
+) -> Result<Player> {
+    if !(1..=200).contains(&ca) || !(1..=200).contains(&pa) {
+        bail!("球员 {name} 能力值超出范围：CA={ca}, PA={pa}");
+    }
+    if ca > pa {
+        bail!("球员 {name} 的 CA 大于 PA：CA={ca}, PA={pa}");
+    }
+    if !(10.0..=60.0).contains(&age) {
+        bail!("球员 {name} 年龄超出范围：{age:.1}");
+    }
+    let (expected_ca, limit_ca, expected_pa) = calculate_derived_values(age, ca, pa, settings);
+    let new_ca = Player::calculate_new_ca(ca, limit_ca, u16::from(settings.ca_gain));
+    Ok(Player {
+        addr,
+        name,
+        positions,
+        ca,
+        pa,
+        expected_ca,
+        limit_ca,
+        expected_pa,
+        new_ca,
+        age,
+    })
 }
 
 /// 计算预期 CA、CA 阈值与预期 PA。
@@ -136,17 +129,17 @@ fn calculate_derived_values(age: f64, ca: u16, pa: u16, settings: &Settings) -> 
     (expected_ca, limit_ca, expected_pa)
 }
 
-/// 一轮刷新使用的设置快照：读取设置并提供位置人数与增量，同时更新当前线程供 `Player::new` 使用。
+/// 一轮刷新使用的设置快照：读取设置并提供位置人数与增量。
 pub struct RuntimeSettings {
     settings: Settings,
 }
 
 impl RuntimeSettings {
-    /// 从设置文件读取当前设置，并更新当前线程供 `Player::new` 使用。
+    /// 从设置文件读取当前设置。
     pub fn load() -> Self {
-        let settings = read_settings();
-        replace_current_settings(settings.clone());
-        Self { settings }
+        Self {
+            settings: read_settings(),
+        }
     }
 
     /// 获取球队位置人数设置。

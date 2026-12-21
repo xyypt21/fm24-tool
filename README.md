@@ -16,8 +16,8 @@
 
 1. **`crates/fm24-core/src/lib.rs`**：crate 入口，声明模块并重导出模型、设置、位置字段与位置表接口，先从这里看整体公开 API。
 2. **`crates/fm24-core/src/model.rs`**：核心数据结构与成长计算。
-   - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 按当前线程设置计算全部派生值，`write` 应用一次提升并同步更新派生值。
-   - `RuntimeSettings`：每轮刷新从设置文件读取配置、更新当前线程设置，并向位置表与日志提供位置人数和每月增量。
+   - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 直接读取设置文件计算全部派生值，`write` 应用一次提升并同步更新派生值。
+   - `RuntimeSettings`：每轮刷新从设置文件读取配置，并向位置表与日志提供位置人数和每月增量。
    - `PositionTableRow`、`Table`、`Snapshot`、各表名称与表头常量，以及 `sort_players`（CA 降序、PA 降序、姓名升序）。
 3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的范围校验（年龄、增量、球队位置人数），默认值读取 `assets/settings.toml`；`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并在失败时恢复默认值；用户设置以 TOML 格式保存在 `%APPDATA%\fm24-tool\settings.toml`。
 4. **`crates/fm24-core/src/positions.rs`**：上游 schema 的 15 个位置字段键与显示缩写及固定顺序，供设置校验、球员读取与位置表共用。
