@@ -1,12 +1,11 @@
 //! 读取结果的数据结构。
 
 use std::collections::BTreeMap;
+use std::sync::{LazyLock, RwLock};
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use time::Date;
-
-use crate::settings::current_settings;
 
 /// 用户设置。
 #[derive(Clone, Serialize, Deserialize)]
@@ -23,6 +22,20 @@ pub struct Settings {
     pub ca_gain: u8,
     /// 球队位置人数：位置缩写 -> 人数，总人数必须为 11。
     pub team_positions: BTreeMap<String, u8>,
+}
+
+/// 当前生效的设置：启动时由 `init_settings` 读取设置文件，保存设置后同步更新。
+static CURRENT_SETTINGS: LazyLock<RwLock<Settings>> =
+    LazyLock::new(|| RwLock::new(Settings::default()));
+
+/// 读取当前生效的设置副本。
+pub fn current_settings() -> Settings {
+    CURRENT_SETTINGS.read().expect("设置锁不会中毒").clone()
+}
+
+/// 替换当前生效的设置。
+pub(crate) fn replace_current_settings(settings: Settings) {
+    *CURRENT_SETTINGS.write().expect("设置锁不会中毒") = settings;
 }
 
 /// 球员姓名、能力值与成长派生值。

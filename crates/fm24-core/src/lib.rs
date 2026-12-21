@@ -8,7 +8,7 @@ mod settings;
 pub use lineup::build_position_table;
 pub use model::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    PositionTableRow, Settings, Snapshot, Table, sort_players,
+    PositionTableRow, Settings, Snapshot, Table, current_settings, sort_players,
 };
 pub use positions::POSITION_FIELDS;
-pub use settings::{current_settings, read_settings, write_settings};
+pub use settings::{init_settings, read_settings, write_settings};

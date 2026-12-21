@@ -3,19 +3,14 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{LazyLock, RwLock};
 
 use anyhow::{Result, bail};
 
-use crate::model::Settings;
+use crate::model::{Settings, replace_current_settings};
 use crate::positions::POSITION_FIELDS;
 
 /// 默认设置模板，与网页界面同放在 `assets/` 下。
 const DEFAULT_SETTINGS: &str = include_str!("../../../assets/settings.toml");
-
-/// 当前生效的设置：首次访问时读取设置文件，保存设置后同步更新。
-static CURRENT_SETTINGS: LazyLock<RwLock<Settings>> =
-    LazyLock::new(|| RwLock::new(read_settings()));
 
 impl Default for Settings {
     fn default() -> Self {
@@ -57,14 +52,10 @@ pub(crate) fn validate_team_positions(positions: &BTreeMap<String, u8>) -> Resul
     Ok(())
 }
 
-/// 读取当前生效的设置副本。
-pub fn current_settings() -> Settings {
-    CURRENT_SETTINGS.read().expect("设置锁不会中毒").clone()
-}
-
-/// 替换当前生效的设置。
-fn replace_current_settings(settings: Settings) {
-    *CURRENT_SETTINGS.write().expect("设置锁不会中毒") = settings;
+/// 读取设置文件并更新全局当前设置，启动时调用。
+pub fn init_settings() {
+    let settings = read_settings();
+    replace_current_settings(settings);
 }
 
 /// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并写回。

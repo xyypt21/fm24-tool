@@ -18,8 +18,9 @@
 2. **`crates/fm24-core/src/model.rs`**：核心数据结构与成长计算。
    - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 按全局设置计算全部派生值，`write` 应用一次提升并复用同一套派生值计算。
    - `Settings`：用户设置的数据结构（年龄阈值、每月增量、位置人数）。
+   - `CURRENT_SETTINGS` / `current_settings`：全局当前设置；启动时由 `init_settings` 读取设置文件，保存设置后同步更新。
    - `PositionTableRow`、`Table`、`Snapshot`、各表名称与表头常量，以及 `sort_players`（CA 降序、PA 降序、姓名升序）。
-3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的默认值（读取 `assets/settings.toml`）与范围校验（年龄、增量、球队位置人数）；`CURRENT_SETTINGS` 在首次访问时读取设置文件并作为全局当前设置，`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并同步更新全局设置；用户设置以 TOML 格式保存在 `%APPDATA%\fm24-tool\settings.toml`。
+3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的默认值（读取 `assets/settings.toml`）与范围校验（年龄、增量、球队位置人数）；`init_settings` 在启动时读取设置并更新全局当前设置，`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并同步更新全局设置；用户设置以 TOML 格式保存在 `%APPDATA%\fm24-tool\settings.toml`。
 4. **`crates/fm24-core/src/positions.rs`**：上游 schema 的 15 个位置字段键与显示缩写及固定顺序，供设置校验、球员读取与位置表共用。
 5. **`crates/fm24-core/src/lineup.rs`**：`build_position_table`，按 `team_positions` 为每个启用位置独立筛选球员，生成带空位数、姓名、年龄与预期 CA/PA 的位置表行。
 6. **单元测试**：`crates/fm24-core/src/model/tests.rs`（年龄阈值、`new_ca`/`write`、派生值与表头）、`settings/tests.rs`（设置与球队位置校验）、`lineup/tests.rs`（空位数、排序与筛选规则）。
