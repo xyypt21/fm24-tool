@@ -16,7 +16,7 @@ use crate::game_version::GameVersion;
 use crate::process::FmProcess;
 use fm24_core::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    RuntimeSettings, Snapshot, Table, build_position_table,
+    Snapshot, Table, build_position_table, current_settings,
 };
 
 /// 与运行中 `fm.exe` 的复用会话：成功读取当前存档状态后创建，复用已附加的
@@ -66,7 +66,7 @@ impl Session {
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
-        let settings = RuntimeSettings::load();
+        let settings = current_settings();
         let (name, mut players) = manager::read_controlled_club(&self.fm, game_date)?;
         let total_players = players.len();
         let mut preview = growth::preview_players(&players);
@@ -86,7 +86,7 @@ impl Session {
                 self.last_game_date.month() as u8,
                 game_date.year(),
                 game_date.month() as u8,
-                settings.get_ca_gain()
+                settings.ca_gain
             );
             // 跨月时预览球员的 CA 已在内存中提升，把提升后的数据同步回全部球员再生成位置表。
             let raised: HashMap<u64, &Player> =
@@ -98,7 +98,7 @@ impl Session {
             }
         }
         self.last_game_date = game_date;
-        let position_table = build_position_table(&players, settings.get_team_positions());
+        let position_table = build_position_table(&players, &settings.team_positions);
         Ok(Snapshot {
             name,
             player_table: Table::new(PLAYER_TABLE_NAME, &PLAYER_TABLE_HEADERS, preview),

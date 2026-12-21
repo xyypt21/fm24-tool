@@ -12,17 +12,17 @@ use crate::settings::current_settings;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
     /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
-    pub(crate) max_age: u8,
+    pub max_age: u8,
     /// 低于该年龄时 CA 阈值为 PA 的 70%（向下截断）。
-    pub(crate) age_young: u8,
+    pub age_young: u8,
     /// 低于该年龄时 CA 阈值为 PA 的 80%（向下截断）。
-    pub(crate) age_mid: u8,
+    pub age_mid: u8,
     /// 低于该年龄时 CA 阈值为 PA 的 90%（向下截断）。
-    pub(crate) age_old: u8,
+    pub age_old: u8,
     /// 每月 CA 提升量。
-    pub(crate) ca_gain: u8,
+    pub ca_gain: u8,
     /// 球队位置人数：位置缩写 -> 人数，总人数必须为 11。
-    pub(crate) team_positions: BTreeMap<String, u8>,
+    pub team_positions: BTreeMap<String, u8>,
 }
 
 /// 球员姓名、能力值与成长派生值。
@@ -138,30 +138,6 @@ pub(crate) fn calculate_derived_values(
     let new_ca = ca.saturating_add(u16::from(settings.ca_gain));
     let new_ca = (settings.ca_gain > 0 && new_ca <= limit_ca).then_some(new_ca);
     (expected_ca, limit_ca, expected_pa, new_ca)
-}
-
-/// 一轮刷新使用的设置快照：读取设置并提供位置人数与增量。
-pub struct RuntimeSettings {
-    settings: Settings,
-}
-
-impl RuntimeSettings {
-    /// 读取当前全局设置的快照。
-    pub fn load() -> Self {
-        Self {
-            settings: current_settings(),
-        }
-    }
-
-    /// 获取球队位置人数设置。
-    pub fn get_team_positions(&self) -> &BTreeMap<String, u8> {
-        &self.settings.team_positions
-    }
-
-    /// 获取每月 CA 提升量。
-    pub fn get_ca_gain(&self) -> u8 {
-        self.settings.ca_gain
-    }
 }
 
 /// 网页表格：名称、表头与数据行。
