@@ -52,8 +52,8 @@ pub(crate) fn validate_team_positions(positions: &BTreeMap<String, u8>) -> Resul
     Ok(())
 }
 
-/// 读取设置文件并更新全局当前设置，启动时调用。
-pub fn init_settings() {
+/// 读取设置文件并更新全局当前设置；启动和每轮刷新时调用。
+pub fn reload_settings() {
     let settings = read_settings();
     replace_current_settings(settings);
 }
@@ -70,11 +70,9 @@ pub fn read_settings() -> Settings {
         })
 }
 
-/// 保存设置并更新当前生效的设置；值无效或写入失败时用默认值重新生成。
+/// 保存设置到文件；值无效或写入失败时用默认值重新生成，下一轮刷新生效。
 pub fn write_settings(settings: Settings) -> Settings {
-    let saved = write_settings_file(settings);
-    replace_current_settings(saved.clone());
-    saved
+    write_settings_file(settings)
 }
 
 /// 校验并原子写入设置文件；值无效或写入失败时用默认值重新生成并返回实际写入的设置。

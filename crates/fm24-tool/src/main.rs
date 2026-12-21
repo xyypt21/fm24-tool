@@ -9,7 +9,7 @@ use log::error;
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-    fm24_core::init_settings();
+    fm24_core::reload_settings();
 
     if let Err(error) = web::serve() {
         error!("{error:#}");

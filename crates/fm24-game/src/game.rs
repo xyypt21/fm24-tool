@@ -16,7 +16,7 @@ use crate::game_version::GameVersion;
 use crate::process::FmProcess;
 use fm24_core::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    Snapshot, Table, build_position_table, current_settings,
+    Snapshot, Table, build_position_table, current_settings, reload_settings,
 };
 
 /// 与运行中 `fm.exe` 的复用会话：成功读取当前存档状态后创建，复用已附加的
@@ -61,6 +61,7 @@ impl Session {
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
     pub fn refresh(&mut self) -> Result<Snapshot> {
+        reload_settings();
         let today = self
             .fm
             .game_date()
