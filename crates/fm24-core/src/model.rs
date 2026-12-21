@@ -3,10 +3,27 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Result, bail};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use time::Date;
 
-use crate::settings::{Settings, current_settings};
+use crate::settings::current_settings;
+
+/// 用户设置。
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Settings {
+    /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
+    pub(crate) max_age: u8,
+    /// 低于该年龄时 CA 阈值为 PA 的 70%（向下截断）。
+    pub(crate) age_young: u8,
+    /// 低于该年龄时 CA 阈值为 PA 的 80%（向下截断）。
+    pub(crate) age_mid: u8,
+    /// 低于该年龄时 CA 阈值为 PA 的 90%（向下截断）。
+    pub(crate) age_old: u8,
+    /// 每月 CA 提升量。
+    pub(crate) ca_gain: u8,
+    /// 球队位置人数：位置缩写 -> 人数，总人数必须为 11。
+    pub(crate) team_positions: BTreeMap<String, u8>,
+}
 
 /// 球员姓名、能力值与成长派生值。
 #[derive(Clone, Serialize)]

@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use std::sync::{LazyLock, RwLock};
 
 use anyhow::{Result, bail};
-use serde::{Deserialize, Serialize};
 
+use crate::model::Settings;
 use crate::positions::POSITION_FIELDS;
 
 /// 默认设置模板，与网页界面同放在 `assets/` 下。
@@ -16,23 +16,6 @@ const DEFAULT_SETTINGS: &str = include_str!("../../../assets/settings.toml");
 /// 当前生效的设置：首次访问时读取设置文件，保存设置后同步更新。
 static CURRENT_SETTINGS: LazyLock<RwLock<Settings>> =
     LazyLock::new(|| RwLock::new(read_settings()));
-
-/// 用户设置。
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Settings {
-    /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
-    pub(crate) max_age: u8,
-    /// 低于该年龄时 CA 阈值为 PA 的 70%（向下截断）。
-    pub(crate) age_young: u8,
-    /// 低于该年龄时 CA 阈值为 PA 的 80%（向下截断）。
-    pub(crate) age_mid: u8,
-    /// 低于该年龄时 CA 阈值为 PA 的 90%（向下截断）。
-    pub(crate) age_old: u8,
-    /// 每月 CA 提升量。
-    pub(crate) ca_gain: u8,
-    /// 球队位置人数：位置缩写 -> 人数，总人数必须为 11。
-    pub(crate) team_positions: BTreeMap<String, u8>,
-}
 
 impl Default for Settings {
     fn default() -> Self {

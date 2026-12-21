@@ -2,8 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::model::calculate_derived_values;
-use crate::settings::Settings;
+use crate::model::{Settings, calculate_derived_values};
 
 use super::*;
 

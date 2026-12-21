@@ -1,5 +1,7 @@
 //! 用户设置校验与球队位置处理的单元测试。
 
+use crate::model::Settings;
+
 use super::*;
 
 fn positions_with(overrides: &[(&str, u8)]) -> BTreeMap<String, u8> {
