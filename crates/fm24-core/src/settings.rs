@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 
-use crate::model::{Settings, replace_current_settings};
+use crate::model::Settings;
 use crate::positions::POSITION_FIELDS;
 
 /// 默认设置模板，与网页界面同放在 `assets/` 下。
@@ -19,6 +19,18 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// 读取设置文件；文件缺失、解析失败或值无效时用默认值重新生成并写回。
+    pub fn new() -> Self {
+        fs::read_to_string(find_settings_path())
+            .ok()
+            .and_then(|text| toml::from_str::<Settings>(&text).ok())
+            .filter(Settings::is_valid)
+            .unwrap_or_else(|| {
+                log::warn!("设置文件缺失或无效，已恢复默认值");
+                write_settings_file(Settings::default())
+            })
+    }
+
     /// 设置值是否有效：四个年龄在 10-60 岁之间且按 70% ≤ 80% ≤ 90% ≤ 年龄上限排列，
     /// 每月增量为 1-200，球队位置设置只包含已知位置且总人数为 11。
     fn is_valid(&self) -> bool {
@@ -50,24 +62,6 @@ pub(crate) fn validate_team_positions(positions: &BTreeMap<String, u8>) -> Resul
         bail!("球队位置总数必须为 11，当前为 {total}");
     }
     Ok(())
-}
-
-/// 读取设置文件并更新全局当前设置；启动和每轮刷新时调用。
-pub fn reload_settings() {
-    let settings = read_settings();
-    replace_current_settings(settings);
-}
-
-/// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并写回。
-pub fn read_settings() -> Settings {
-    fs::read_to_string(find_settings_path())
-        .ok()
-        .and_then(|text| toml::from_str::<Settings>(&text).ok())
-        .filter(Settings::is_valid)
-        .unwrap_or_else(|| {
-            log::warn!("设置文件缺失或无效，已恢复默认值");
-            write_settings_file(Settings::default())
-        })
 }
 
 /// 保存设置到文件；值无效或写入失败时用默认值重新生成，下一轮刷新生效。

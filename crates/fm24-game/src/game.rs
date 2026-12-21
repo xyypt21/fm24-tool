@@ -16,7 +16,7 @@ use crate::game_version::GameVersion;
 use crate::process::FmProcess;
 use fm24_core::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    Snapshot, Table, build_position_table, current_settings, reload_settings,
+    Settings, Snapshot, Table, build_position_table,
 };
 
 /// 与运行中 `fm.exe` 的复用会话：成功读取当前存档状态后创建，复用已附加的
@@ -61,14 +61,13 @@ impl Session {
     /// 若检测到读档（读档次数变化），将月份基准更新为新档当前月份，
     /// 本次不提升 CA，等新档进入下一个月才提升。
     pub fn refresh(&mut self) -> Result<Snapshot> {
-        reload_settings();
+        let settings = Settings::new();
         let today = self
             .fm
             .game_date()
             .ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = date::calendar_date(today)?;
-        let settings = current_settings();
-        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date)?;
+        let (name, mut players) = manager::read_controlled_club(&self.fm, game_date, &settings)?;
         let total_players = players.len();
         let mut preview = growth::preview_players(&players);
 
@@ -80,7 +79,7 @@ impl Session {
             );
             self.last_save = save;
         } else if date::month_advanced(self.last_game_date, game_date)? {
-            let raised = growth::raise_players_ca(&self.fm, &mut preview)?;
+            let raised = growth::raise_players_ca(&self.fm, &mut preview, &settings)?;
             info!(
                 "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +{}",
                 self.last_game_date.year(),

@@ -2,26 +2,22 @@
 
 use std::collections::BTreeMap;
 
-use crate::model::{Settings, calculate_derived_values};
+use crate::model::Settings;
 
 use super::*;
 
 fn player(name: &str, positions: &str, ca: u16, pa: u16, age: f64) -> Player {
     let positions = positions.split('/').map(str::to_string).collect();
-    let (expected_ca, limit_ca, expected_pa, new_ca) =
-        calculate_derived_values(age, ca, pa, &Settings::default());
-    Player {
-        addr: 0,
-        name: name.to_string(),
+    Player::new(
+        0,
+        name.to_string(),
         positions,
         ca,
         pa,
-        expected_ca,
-        limit_ca,
-        expected_pa,
-        new_ca,
         age,
-    }
+        &Settings::default(),
+    )
+    .unwrap()
 }
 
 fn formation(counts: &[(&str, u8)]) -> BTreeMap<String, u8> {

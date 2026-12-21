@@ -11,7 +11,7 @@ use tiny_http::{Header, Method, Response, Server, StatusCode};
 use crate::monitor::{self, Shared};
 use fm24_core::{
     PLAYER_TABLE_HEADERS, PLAYER_TABLE_NAME, POSITION_TABLE_HEADERS, POSITION_TABLE_NAME, Player,
-    PositionTableRow, Settings, Table, current_settings, write_settings,
+    PositionTableRow, Settings, Table, write_settings,
 };
 
 /// 主页模板。
@@ -152,7 +152,7 @@ fn handle_request(mut request: tiny_http::Request, shared: &Shared) {
             "Method Not Allowed".to_string(),
         ),
         "/api/settings" if request.method() == &Method::Get => {
-            let saved = current_settings();
+            let saved = Settings::new();
             (
                 StatusCode(200),
                 "application/json; charset=utf-8",

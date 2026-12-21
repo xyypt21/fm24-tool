@@ -1,7 +1,6 @@
 //! 读取结果的数据结构。
 
 use std::collections::BTreeMap;
-use std::sync::{LazyLock, RwLock};
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -22,20 +21,6 @@ pub struct Settings {
     pub ca_gain: u8,
     /// 球队位置人数：位置缩写 -> 人数，总人数必须为 11。
     pub team_positions: BTreeMap<String, u8>,
-}
-
-/// 当前生效的设置：启动时由 `init_settings` 读取设置文件，保存设置后同步更新。
-static CURRENT_SETTINGS: LazyLock<RwLock<Settings>> =
-    LazyLock::new(|| RwLock::new(Settings::default()));
-
-/// 读取当前生效的设置副本。
-pub fn current_settings() -> Settings {
-    CURRENT_SETTINGS.read().expect("设置锁不会中毒").clone()
-}
-
-/// 替换当前生效的设置。
-pub(crate) fn replace_current_settings(settings: Settings) {
-    *CURRENT_SETTINGS.write().expect("设置锁不会中毒") = settings;
 }
 
 /// 球员姓名、能力值与成长派生值。
@@ -63,7 +48,7 @@ pub struct Player {
 
 impl Player {
     /// 构造球员，要求 CA、PA 在 1-200 之间且 CA 不大于 PA，年龄在 10-60 岁之间；
-    /// 同时按全局设置计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
+    /// 同时按指定设置计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
     pub fn new(
         addr: u64,
         name: String,
@@ -71,6 +56,7 @@ impl Player {
         ca: u16,
         pa: u16,
         age: f64,
+        settings: &Settings,
     ) -> Result<Self> {
         if !(1..=200).contains(&ca) || !(1..=200).contains(&pa) {
             bail!("球员 {name} 能力值超出范围：CA={ca}, PA={pa}");
@@ -82,7 +68,7 @@ impl Player {
             bail!("球员 {name} 年龄超出范围：{age:.1}");
         }
         let (expected_ca, limit_ca, expected_pa, new_ca) =
-            calculate_derived_values(age, ca, pa, &current_settings());
+            calculate_derived_values(age, ca, pa, settings);
         Ok(Self {
             addr,
             name,
@@ -98,7 +84,7 @@ impl Player {
     }
 
     /// 按指定设置应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
-    fn apply_raise(&mut self, settings: &Settings) -> Option<u16> {
+    pub fn write(&mut self, settings: &Settings) -> Option<u16> {
         let raised = self.new_ca?;
         self.ca = raised;
         let (expected_ca, limit_ca, expected_pa, new_ca) =
@@ -108,11 +94,6 @@ impl Player {
         self.expected_pa = expected_pa;
         self.new_ca = new_ca;
         Some(raised)
-    }
-
-    /// 按全局设置应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
-    pub fn write(&mut self) -> Option<u16> {
-        self.apply_raise(&current_settings())
     }
 }
 
@@ -125,7 +106,7 @@ impl Player {
 /// - 预期 PA：达到或超过年龄上限时为当前 CA；否则为当前 CA 加上
 ///   `min(年龄上限 - 年龄, 3) * 12 * 每月增量`，向下取整且不超过 PA。
 /// - 下月提升后的 CA：每月增量为 0 或提升后超过阈值时为 `None`。
-pub(crate) fn calculate_derived_values(
+fn calculate_derived_values(
     age: f64,
     ca: u16,
     pa: u16,

@@ -4,7 +4,7 @@ use anyhow::{Result, anyhow, bail};
 
 use super::memory::{lookup_schema_offset, read_u16};
 use crate::process::FmProcess;
-use fm24_core::{Player, sort_players};
+use fm24_core::{Player, Settings, sort_players};
 
 /// 筛选当前能够按每月增量提升 CA 且提升后不超过阈值的球员，
 /// 保留游戏内实际 CA，不修改 CA 也不写入游戏内存。
@@ -23,11 +23,15 @@ pub(super) fn preview_players(players: &[Player]) -> Vec<Player> {
 /// 提升球员 CA 并写入游戏内存、回读校验，返回实际提升人数。
 ///
 /// 已不能提升的球员保持不变；至少有球员提升时重新排序。
-pub(super) fn raise_players_ca(fm: &FmProcess, players: &mut [Player]) -> Result<usize> {
+pub(super) fn raise_players_ca(
+    fm: &FmProcess,
+    players: &mut [Player],
+    settings: &Settings,
+) -> Result<usize> {
     let ca_offset = lookup_schema_offset(fm, "p_ca")? as u64;
     let mut raised = 0;
     for player in players.iter_mut() {
-        let Some(ca) = player.write() else {
+        let Some(ca) = player.write(settings) else {
             continue;
         };
         let address = player.addr + ca_offset;
