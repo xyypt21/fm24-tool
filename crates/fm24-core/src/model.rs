@@ -6,7 +6,7 @@ use anyhow::{Result, bail};
 use serde::Serialize;
 use time::Date;
 
-use crate::settings::{Settings, read_settings};
+use crate::settings::{Settings, current_settings};
 
 /// 球员姓名、能力值与成长派生值。
 #[derive(Clone, Serialize)]
@@ -33,7 +33,7 @@ pub struct Player {
 
 impl Player {
     /// 构造球员，要求 CA、PA 在 1-200 之间且 CA 不大于 PA，年龄在 10-60 岁之间；
-    /// 同时自动读取设置文件计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
+    /// 同时按全局设置计算预期 CA、limit_ca、预期 PA 与下月提升后的 new_ca。
     pub fn new(
         addr: u64,
         name: String,
@@ -52,7 +52,7 @@ impl Player {
             bail!("球员 {name} 年龄超出范围：{age:.1}");
         }
         let (expected_ca, limit_ca, expected_pa, new_ca) =
-            calculate_derived_values(age, ca, pa, &read_settings());
+            calculate_derived_values(age, ca, pa, &current_settings());
         Ok(Self {
             addr,
             name,
@@ -67,18 +67,22 @@ impl Player {
         })
     }
 
-    /// 应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
-    ///
-    /// 提升后按本次增量同步预期 CA、预期 PA，并计算下一次可提升的 CA。
+    /// 按指定设置应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
+    fn apply_raise(&mut self, settings: &Settings) -> Option<u16> {
+        let raised = self.new_ca?;
+        self.ca = raised;
+        let (expected_ca, limit_ca, expected_pa, new_ca) =
+            calculate_derived_values(self.age, self.ca, self.pa, settings);
+        self.expected_ca = expected_ca;
+        self.limit_ca = limit_ca;
+        self.expected_pa = expected_pa;
+        self.new_ca = new_ca;
+        Some(raised)
+    }
+
+    /// 按全局设置应用 `new_ca` 提升一次 CA，返回提升后的 CA；不能提升时返回 `None`。
     pub fn write(&mut self) -> Option<u16> {
-        let new_ca = self.new_ca?;
-        let gain = new_ca - self.ca;
-        self.ca = new_ca;
-        self.expected_ca += gain;
-        self.expected_pa = self.expected_pa.saturating_add(gain).min(self.pa);
-        let next_ca = self.ca.saturating_add(gain);
-        self.new_ca = (next_ca <= self.limit_ca).then_some(next_ca);
-        Some(new_ca)
+        self.apply_raise(&current_settings())
     }
 }
 
@@ -125,10 +129,10 @@ pub struct RuntimeSettings {
 }
 
 impl RuntimeSettings {
-    /// 从设置文件读取当前设置。
+    /// 读取当前全局设置的快照。
     pub fn load() -> Self {
         Self {
-            settings: read_settings(),
+            settings: current_settings(),
         }
     }
 

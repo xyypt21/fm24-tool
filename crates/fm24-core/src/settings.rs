@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::{LazyLock, RwLock};
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -12,8 +13,12 @@ use crate::positions::POSITION_FIELDS;
 /// 默认设置模板，与网页界面同放在 `assets/` 下。
 const DEFAULT_SETTINGS: &str = include_str!("../../../assets/settings.toml");
 
+/// 当前生效的设置：首次访问时读取设置文件，保存设置后同步更新。
+static CURRENT_SETTINGS: LazyLock<RwLock<Settings>> =
+    LazyLock::new(|| RwLock::new(read_settings()));
+
 /// 用户设置。
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
     /// CA 增长年龄上限：达到或超过该年龄不再提升 CA。
     pub(crate) max_age: u8,
@@ -69,6 +74,16 @@ pub(crate) fn validate_team_positions(positions: &BTreeMap<String, u8>) -> Resul
     Ok(())
 }
 
+/// 读取当前生效的设置副本。
+pub fn current_settings() -> Settings {
+    CURRENT_SETTINGS.read().expect("设置锁不会中毒").clone()
+}
+
+/// 替换当前生效的设置。
+fn replace_current_settings(settings: Settings) {
+    *CURRENT_SETTINGS.write().expect("设置锁不会中毒") = settings;
+}
+
 /// 读取设置；文件缺失、解析失败或值无效时用默认值重新生成并写回。
 pub fn read_settings() -> Settings {
     fs::read_to_string(find_settings_path())
@@ -77,12 +92,19 @@ pub fn read_settings() -> Settings {
         .filter(Settings::is_valid)
         .unwrap_or_else(|| {
             log::warn!("设置文件缺失或无效，已恢复默认值");
-            write_settings(Settings::default())
+            write_settings_file(Settings::default())
         })
 }
 
-/// 保存设置；值无效或写入失败时用默认值重新生成并返回实际生效的设置。
-pub fn write_settings(mut settings: Settings) -> Settings {
+/// 保存设置并更新当前生效的设置；值无效或写入失败时用默认值重新生成。
+pub fn write_settings(settings: Settings) -> Settings {
+    let saved = write_settings_file(settings);
+    replace_current_settings(saved.clone());
+    saved
+}
+
+/// 校验并原子写入设置文件；值无效或写入失败时用默认值重新生成并返回实际写入的设置。
+fn write_settings_file(mut settings: Settings) -> Settings {
     if !settings.is_valid() {
         log::warn!("设置值无效，已恢复默认值");
         settings = Settings::default();

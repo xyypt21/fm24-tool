@@ -56,28 +56,28 @@ fn new_ca_and_write_cap_at_age_threshold() {
     assert_eq!(youngest.limit_ca, 95);
     assert_eq!(youngest.new_ca, Some(95));
     assert_eq!(youngest.ca, 90);
-    assert_eq!(youngest.write(), Some(95));
+    assert_eq!(youngest.apply_raise(&gain5), Some(95));
     assert_eq!(youngest.ca, 95);
     assert_eq!(youngest.new_ca, None);
-    assert_eq!(youngest.write(), None);
+    assert_eq!(youngest.apply_raise(&gain5), None);
 
     let mut young = player_with(104, 137, 18.0, &gain5);
     assert_eq!(young.limit_ca, 109);
     assert_eq!(young.new_ca, Some(109));
-    assert_eq!(young.write(), Some(109));
-    assert_eq!(young.write(), None);
+    assert_eq!(young.apply_raise(&gain5), Some(109));
+    assert_eq!(young.apply_raise(&gain5), None);
 
     let mut older = player_with(118, 137, 21.9, &gain5);
     assert_eq!(older.limit_ca, 123);
     assert_eq!(older.new_ca, Some(123));
-    assert_eq!(older.write(), Some(123));
-    assert_eq!(older.write(), None);
+    assert_eq!(older.apply_raise(&gain5), Some(123));
+    assert_eq!(older.apply_raise(&gain5), None);
 
     let mut adult = player_with(132, 137, 22.0, &gain5);
     assert_eq!(adult.limit_ca, 137);
     assert_eq!(adult.new_ca, Some(137));
-    assert_eq!(adult.write(), Some(137));
-    assert_eq!(adult.write(), None);
+    assert_eq!(adult.apply_raise(&gain5), Some(137));
+    assert_eq!(adult.apply_raise(&gain5), None);
 
     // 完整增量会越过阈值时不能提升，不做截断。
     let partial = player_with(94, 137, 17.0, &gain5);
@@ -87,7 +87,7 @@ fn new_ca_and_write_cap_at_age_threshold() {
 
     let mut zero = player_with(100, 137, 20.0, &zero_gain);
     assert_eq!(zero.new_ca, None);
-    assert_eq!(zero.write(), None);
+    assert_eq!(zero.apply_raise(&zero_gain), None);
     assert_eq!(zero.ca, 100);
 }
 
@@ -143,7 +143,7 @@ fn raising_ca_updates_expected_values() {
     assert_eq!(young.expected_ca, 112);
     assert_eq!(young.expected_pa, 136);
     assert_eq!(young.new_ca, Some(101));
-    assert_eq!(young.write(), Some(101));
+    assert_eq!(young.apply_raise(&Settings::default()), Some(101));
     assert_eq!(young.ca, 101);
     assert_eq!(young.expected_ca, 113);
     assert_eq!(young.expected_pa, 137);
@@ -155,7 +155,7 @@ fn write_stops_at_max_age() {
     let mut veteran = player(100, 150, 24.0);
     assert_eq!(veteran.limit_ca, 100);
     assert_eq!(veteran.new_ca, None);
-    assert_eq!(veteran.write(), None);
+    assert_eq!(veteran.apply_raise(&Settings::default()), None);
     assert_eq!(veteran.ca, 100);
 }
 
@@ -203,6 +203,6 @@ fn custom_age_thresholds_are_used() {
 
     let mut youngest = player_with(102, 150, 14.9, &settings);
     assert_eq!(youngest.new_ca, Some(105));
-    assert_eq!(youngest.write(), Some(105));
-    assert_eq!(youngest.write(), None);
+    assert_eq!(youngest.apply_raise(&settings), Some(105));
+    assert_eq!(youngest.apply_raise(&settings), None);
 }

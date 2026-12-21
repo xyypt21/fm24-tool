@@ -11,4 +11,4 @@ pub use model::{
     PositionTableRow, RuntimeSettings, Snapshot, Table, sort_players,
 };
 pub use positions::POSITION_FIELDS;
-pub use settings::{Settings, read_settings, write_settings};
+pub use settings::{Settings, current_settings, read_settings, write_settings};

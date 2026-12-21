@@ -16,10 +16,10 @@
 
 1. **`crates/fm24-core/src/lib.rs`**：crate 入口，声明模块并重导出模型、设置、位置字段与位置表接口，先从这里看整体公开 API。
 2. **`crates/fm24-core/src/model.rs`**：核心数据结构与成长计算。
-   - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 直接读取设置文件计算全部派生值，`write` 应用一次提升并同步更新派生值。
-   - `RuntimeSettings`：每轮刷新从设置文件读取配置，并向位置表与日志提供位置人数和每月增量。
+   - `Player`：姓名、位置、CA/PA、年龄、`expected_ca`、`limit_ca`、`expected_pa` 与下月提升结果 `new_ca`；`new` 按全局设置计算全部派生值，`write` 应用一次提升并复用同一套派生值计算。
+   - `RuntimeSettings`：每轮刷新取全局设置快照，并向位置表与日志提供位置人数和每月增量。
    - `PositionTableRow`、`Table`、`Snapshot`、各表名称与表头常量，以及 `sort_players`（CA 降序、PA 降序、姓名升序）。
-3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的范围校验（年龄、增量、球队位置人数），默认值读取 `assets/settings.toml`；`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并在失败时恢复默认值；用户设置以 TOML 格式保存在 `%APPDATA%\fm24-tool\settings.toml`。
+3. **`crates/fm24-core/src/settings.rs`**：`Settings` 的范围校验（年龄、增量、球队位置人数），默认值读取 `assets/settings.toml`；`CURRENT_SETTINGS` 在首次访问时读取设置文件并作为全局当前设置，`read_settings` 在文件缺失、解析失败或值无效时用默认设置重新生成并写回，`write_settings` 原子写入并同步更新全局设置；用户设置以 TOML 格式保存在 `%APPDATA%\fm24-tool\settings.toml`。
 4. **`crates/fm24-core/src/positions.rs`**：上游 schema 的 15 个位置字段键与显示缩写及固定顺序，供设置校验、球员读取与位置表共用。
 5. **`crates/fm24-core/src/lineup.rs`**：`build_position_table`，按 `team_positions` 为每个启用位置独立筛选球员，生成带空位数、姓名、年龄与预期 CA/PA 的位置表行。
 6. **单元测试**：`crates/fm24-core/src/model/tests.rs`（年龄阈值、`new_ca`/`write`、派生值与表头）、`settings/tests.rs`（设置与球队位置校验）、`lineup/tests.rs`（空位数、排序与筛选规则）。
@@ -64,7 +64,7 @@ rustdoc 生成在 `target/doc/`（`fm24_core`、`fm24_game`、`fm24_tool`）；�
 默认监听 `127.0.0.1:8080`，后台线程每 10 秒刷新一次，网页通过接口只读快照、读写设置：
 
 - `GET /api/snapshot`：返回最新快照，包含俱乐部、游戏日期、`total_players`，以及 `player_table`（可提升球员）和 `position_table`（位置表）；接口不修改游戏内存，读取失败时返回错误信息。
-- `GET /api/settings`：读取当前设置，返回 `max_age`、`age_young`、`age_mid`、`age_old`、`ca_gain` 与 `team_positions`（15 个位置的映射）。
-- `POST /api/settings`：校验并写入设置文件，无效值或写入失败时恢复默认设置；后台下一轮轮询生效。
+- `GET /api/settings`：读取当前全局设置，返回 `max_age`、`age_young`、`age_mid`、`age_old`、`ca_gain` 与 `team_positions`（15 个位置的映射）。
+- `POST /api/settings`：校验并写入设置文件，同时更新全局设置，无效值或写入失败时恢复默认设置；后台下一轮轮询生效。
 
 默认输出 `info` 级别日志；后台读取失败只在错误内容变化时记录一次。
