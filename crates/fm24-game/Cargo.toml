@@ -1,0 +1,6 @@
+[package]
+name = "fm24-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FM24 process, memory and squad reading for fm24-tool"
