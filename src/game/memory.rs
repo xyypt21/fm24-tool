@@ -1,14 +1,8 @@
-//! 游戏内存读取基础函数：地址偏移检查、u64 与指针数组读取。
+//! 游戏内存读取基础函数：u64 与指针数组读取。
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
 
 use crate::process::FmProcess;
-
-/// 地址加上偏移；溢出时报错。
-pub(super) fn checked_add(base: u64, offset: u64, label: &str) -> Result<u64> {
-    base.checked_add(offset)
-        .ok_or_else(|| anyhow!("{label}地址 0x{base:X} 加偏移 0x{offset:X} 溢出"))
-}
 
 /// 读取指定地址的 u64。
 pub(super) fn read_u64(fm: &FmProcess, addr: u64) -> Result<u64> {
@@ -23,8 +17,8 @@ pub(super) fn read_pointer_vector(
     end_off: u64,
     label: &str,
 ) -> Result<Vec<u64>> {
-    let begin = read_u64(fm, checked_add(base, begin_off, label)?)?;
-    let end = read_u64(fm, checked_add(base, end_off, label)?)?;
+    let begin = read_u64(fm, base + begin_off)?;
+    let end = read_u64(fm, base + end_off)?;
     if begin == 0 && end == 0 {
         return Ok(Vec::new());
     }
@@ -34,8 +28,7 @@ pub(super) fn read_pointer_vector(
     let count = ((end - begin) / 8) as usize;
     let mut values = Vec::with_capacity(count);
     for index in 0..count {
-        let entry = checked_add(begin, index as u64 * 8, label)?;
-        values.push(read_u64(fm, entry)?);
+        values.push(read_u64(fm, begin + index as u64 * 8)?);
     }
     Ok(values)
 }
