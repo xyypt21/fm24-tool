@@ -4,11 +4,12 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use anyhow::Result;
 use arc_swap::ArcSwap;
 use serde::Serialize;
 
 use crate::core::Player;
-use crate::game::Manager;
+use crate::game::{Manager, Session};
 
 /// 刷新间隔。
 const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
@@ -29,13 +30,14 @@ pub(crate) enum SnapshotState {
     Failed { error: String },
 }
 
-/// 启动后台刷新线程，立即读取一次，之后每 10 秒刷新快照。
+/// 启动后台刷新线程，首次附加 FM24 后复用同一进程，每 10 秒刷新快照。
 pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
     let state = Arc::new(ArcSwap::from_pointee(SnapshotState::default()));
     let shared = Arc::clone(&state);
     thread::spawn(move || {
+        let mut session = None;
         loop {
-            let snapshot = match Manager::read() {
+            let snapshot = match read_manager(&mut session) {
                 Ok(manager) => SnapshotState::Ready {
                     club_name: manager.club.name,
                     players: manager.club.players,
@@ -49,4 +51,16 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
         }
     });
     state
+}
+
+/// 复用已附加的会话读取；未附加或读取失败时清空会话，下次刷新重新附加。
+fn read_manager(session: &mut Option<Session>) -> Result<Manager> {
+    if session.is_none() {
+        *session = Some(Session::attach()?);
+    }
+    let result = session.as_ref().expect("会话已附加").read_manager();
+    if result.is_err() {
+        *session = None;
+    }
+    result
 }

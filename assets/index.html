@@ -4,191 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FM24 控制俱乐部</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #f3f4f6;
-      color: #111827;
-    }
-
-    main {
-      width: min(92vw, 960px);
-      padding: 2rem 0;
-    }
-
-    h1 {
-      margin: 0 0 0.25rem;
-      font-size: 1.5rem;
-    }
-
-    .hint {
-      margin: 0 0 1.25rem;
-      color: #6b7280;
-      font-size: 0.9rem;
-    }
-
-    .card {
-      padding: 1.5rem;
-      border-radius: 12px;
-      background: #ffffff;
-      box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
-    }
-
-    .card + .card {
-      margin-top: 1rem;
-    }
-
-    .label {
-      margin: 0 0 0.5rem;
-      color: #6b7280;
-      font-size: 0.85rem;
-    }
-
-    .value {
-      margin: 0;
-      font-size: 2rem;
-      font-weight: 700;
-      overflow-wrap: anywhere;
-    }
-
-    .value.loading {
-      color: #6b7280;
-    }
-
-    .value.error {
-      color: #b91c1c;
-      font-size: 1.25rem;
-    }
-
-    .status {
-      min-height: 1.2em;
-      margin: 1rem 0 0;
-      color: #6b7280;
-      font-size: 0.85rem;
-      overflow-wrap: anywhere;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.9rem;
-    }
-
-    th,
-    td {
-      padding: 0.55rem 0.65rem;
-      border-bottom: 1px solid #e5e7eb;
-      text-align: left;
-      white-space: nowrap;
-    }
-
-    th {
-      color: #6b7280;
-      font-weight: 600;
-    }
-
-    td.numeric,
-    th.numeric {
-      text-align: right;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      body {
-        background: #0f172a;
-        color: #f8fafc;
-      }
-
-      .card {
-        background: #1e293b;
-        box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
-      }
-
-      .hint,
-      .label,
-      .status,
-      .value.loading,
-      th {
-        color: #94a3b8;
-      }
-
-      .value.error {
-        color: #fca5a5;
-      }
-
-      th,
-      td {
-        border-bottom-color: #334155;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="/pico.min.css">
 </head>
 <body>
-  <main>
-    <h1>FM24 控制俱乐部</h1>
-    <p class="hint">每 10 秒自动刷新</p>
-    <section class="card">
-      <p class="label">俱乐部名称</p>
-      <p id="club-name" class="value loading">加载中…</p>
-      <p id="status" class="status"></p>
-    </section>
-    <section id="players-card" class="card" hidden>
-      <p id="players-label" class="label">球员</p>
-      <div class="table-wrap">
+  <main class="container">
+    <hgroup>
+      <h1>FM24 控制俱乐部</h1>
+      <p>每 10 秒自动刷新</p>
+    </hgroup>
+    <article>
+      <header>
+        <strong id="club-name">加载中…</strong>
+        <small id="status"></small>
+      </header>
+      <div id="players-wrap" class="overflow-auto" hidden>
         <table>
           <thead>
             <tr>
               <th>姓名</th>
               <th>位置</th>
-              <th class="numeric">年龄</th>
-              <th class="numeric">CA</th>
-              <th class="numeric">PA</th>
+              <th>年龄</th>
+              <th>CA</th>
+              <th>PA</th>
             </tr>
           </thead>
           <tbody id="players-body"></tbody>
         </table>
       </div>
-    </section>
+    </article>
   </main>
   <script>
     const nameEl = document.getElementById("club-name");
     const statusEl = document.getElementById("status");
-    const playersCard = document.getElementById("players-card");
-    const playersLabel = document.getElementById("players-label");
-    const playersBody = document.getElementById("players-body");
+    const wrapEl = document.getElementById("players-wrap");
+    const bodyEl = document.getElementById("players-body");
 
     function renderPlayers(players) {
-      playersBody.replaceChildren();
-      for (const player of players) {
-        const row = document.createElement("tr");
-        const cells = [
-          [player.name, ""],
-          [player.positions.join(" / "), ""],
-          [String(player.age), "numeric"],
-          [String(player.ca), "numeric"],
-          [String(player.pa), "numeric"],
-        ];
-        for (const [text, className] of cells) {
-          const cell = document.createElement("td");
-          cell.textContent = text;
-          if (className) cell.className = className;
-          row.appendChild(cell);
+      bodyEl.replaceChildren();
+      for (const p of players) {
+        const row = bodyEl.insertRow();
+        for (const text of [p.name, p.positions.join(" / "), p.age, p.ca, p.pa]) {
+          row.insertCell().textContent = text;
         }
-        playersBody.appendChild(row);
       }
-      playersLabel.textContent = `球员（${players.length}）`;
-      playersCard.hidden = false;
+      wrapEl.hidden = false;
     }
 
     async function refresh() {
@@ -196,31 +55,23 @@
         const response = await fetch("/api/snapshot", { cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
-
         if (data.state === "ready") {
-          nameEl.textContent = data.club_name;
-          nameEl.classList.remove("loading", "error");
+          nameEl.textContent = `${data.club_name}（${data.players.length} 名球员）`;
           statusEl.textContent = "已连接游戏";
           renderPlayers(data.players);
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
-          nameEl.classList.remove("loading");
-          nameEl.classList.add("error");
           statusEl.textContent = data.error;
-          playersCard.hidden = true;
+          wrapEl.hidden = true;
         } else {
           nameEl.textContent = "加载中…";
-          nameEl.classList.add("loading");
-          nameEl.classList.remove("error");
           statusEl.textContent = "";
-          playersCard.hidden = true;
+          wrapEl.hidden = true;
         }
       } catch (error) {
         nameEl.textContent = "无法读取状态";
-        nameEl.classList.remove("loading");
-        nameEl.classList.add("error");
         statusEl.textContent = String(error);
-        playersCard.hidden = true;
+        wrapEl.hidden = true;
       }
     }
 

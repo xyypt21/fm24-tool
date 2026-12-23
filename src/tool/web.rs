@@ -11,6 +11,8 @@ use super::monitor::SnapshotState;
 
 /// 顶层页面内容。
 const INDEX_HTML: &str = include_str!("../../assets/index.html");
+/// Pico CSS 样式表。
+const PICO_CSS: &str = include_str!("../../assets/pico.min.css");
 
 /// 在 `127.0.0.1:8080` 启动 HTTP 服务：提供主页与 `/api/snapshot` 快照接口。
 pub(crate) fn serve(state: Arc<ArcSwap<SnapshotState>>) -> Result<()> {
@@ -43,6 +45,8 @@ fn handle(request: Request, state: &Arc<ArcSwap<SnapshotState>>) {
         )
     } else if path == "/" || path == "/index.html" {
         respond(request, 200, INDEX_HTML, "text/html; charset=utf-8")
+    } else if path == "/pico.min.css" {
+        respond(request, 200, PICO_CSS, "text/css; charset=utf-8")
     } else if path == "/api/snapshot" {
         let body = serde_json::to_string(&**state.load()).expect("快照 JSON 序列化失败");
         respond(request, 200, &body, "application/json; charset=utf-8")

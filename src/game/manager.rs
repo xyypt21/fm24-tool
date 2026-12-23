@@ -4,7 +4,6 @@ use anyhow::{Result, anyhow, bail};
 
 use crate::core::Club;
 use crate::fields::resolve_sub_ptr;
-use crate::game_version::GameVersion;
 use crate::process::FmProcess;
 
 use super::memory::{read_pointer_vector, read_u64};
@@ -21,20 +20,9 @@ pub(crate) struct Manager {
     pub(crate) club: Club,
 }
 
-impl Manager {
-    /// 附加到运行中的 FM24，定位人类主教练并读取所控俱乐部及其球员。
-    pub(crate) fn read() -> Result<Self> {
-        let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
-        if fm.build.version() != GameVersion::Fm24 {
-            bail!("仅支持 FM24，当前为 {}", fm.build.version().display_name());
-        }
-        read_manager(&fm)
-    }
-}
-
 /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
-/// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名。
-fn read_manager(fm: &FmProcess) -> Result<Manager> {
+/// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
+pub(crate) fn read_controlled_manager(fm: &FmProcess) -> Result<Manager> {
     let offsets = Offsets::new()?;
     let root = fm.gp_base + offsets.manager_root;
     let container = read_u64(fm, root)?;

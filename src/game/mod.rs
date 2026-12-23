@@ -6,10 +6,12 @@
 mod manager;
 mod memory;
 mod offsets;
+mod session;
 mod squad;
 mod upstream;
 
 pub(crate) use manager::Manager;
+pub(crate) use session::Session;
 
 // 上游源码内部使用 `crate::fields` 等路径，这里重导出对应模块供 crate 根再导出。
 // 这些模块来自只读上游，生成的 rustdoc 中不展示。
