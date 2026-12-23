@@ -7,13 +7,13 @@ use anyhow::{Result, anyhow};
 use arc_swap::ArcSwap;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
-use super::monitor::Snapshot;
+use super::monitor::SnapshotState;
 
 /// 顶层页面内容。
 const INDEX_HTML: &str = include_str!("../../assets/index.html");
 
 /// 在 `127.0.0.1:8080` 启动 HTTP 服务：提供主页与 `/api/snapshot` 快照接口。
-pub(crate) fn serve(state: Arc<ArcSwap<Snapshot>>) -> Result<()> {
+pub(crate) fn serve(state: Arc<ArcSwap<SnapshotState>>) -> Result<()> {
     let server =
         Server::http("127.0.0.1:8080").map_err(|error| anyhow!("无法启动本地网页服务：{error}"))?;
     println!("网页界面：http://127.0.0.1:8080");
@@ -32,7 +32,7 @@ fn open_browser(url: &str) {
 }
 
 /// 处理单个 HTTP 请求。
-fn handle(request: Request, state: &Arc<ArcSwap<Snapshot>>) {
+fn handle(request: Request, state: &Arc<ArcSwap<SnapshotState>>) {
     let path = request.url().split('?').next().unwrap_or("").to_string();
     let result = if request.method() != &Method::Get {
         respond(

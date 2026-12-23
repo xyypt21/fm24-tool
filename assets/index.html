@@ -115,15 +115,20 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
 
-        if (data.club_name) {
+        if (data.state === "ready") {
           nameEl.textContent = data.club_name;
           nameEl.classList.remove("loading", "error");
-          statusEl.textContent = data.error || "已连接游戏";
-        } else {
+          statusEl.textContent = "已连接游戏";
+        } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
           nameEl.classList.remove("loading");
           nameEl.classList.add("error");
-          statusEl.textContent = data.error || "";
+          statusEl.textContent = data.error;
+        } else {
+          nameEl.textContent = "加载中…";
+          nameEl.classList.add("loading");
+          nameEl.classList.remove("error");
+          statusEl.textContent = "";
         }
       } catch (error) {
         nameEl.textContent = "无法读取状态";

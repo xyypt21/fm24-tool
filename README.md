@@ -6,7 +6,7 @@
 
 1. **`src/main.rs`**：程序入口。声明 `core`、`game`、`tool` 三个模块，并把上游模块重导出到 crate 根，最后调用 `tool::run()`。
 2. **`src/tool/mod.rs`**：工具模块入口。启动后台刷新线程和本地网页服务。
-3. **`src/tool/monitor.rs`**：后台监控。启动线程立即读取一次，此后每 10 秒调用 `Manager::read()` 并更新共享 `Snapshot`；`Snapshot` 保存俱乐部全名或最近一次错误，并可编码为接口 JSON。
+3. **`src/tool/monitor.rs`**：后台监控。启动线程立即读取一次，此后每 10 秒调用 `Manager::read()` 并更新共享的 `SnapshotState`；状态分为 `Loading`、`Ready { club_name }`、`Failed { error }`，并可编码为接口 JSON。
 4. **`src/tool/web.rs`**：本地 HTTP 服务。监听 `127.0.0.1:8080`，启动后自动用系统默认浏览器打开主页；提供主页和 `GET /api/snapshot` 接口，返回内置前端页面和快照 JSON。
 5. **`assets/index.html`**：网页前端。每 10 秒请求 `/api/snapshot`，展示所控俱乐部名称、连接状态或错误信息。
 6. **`src/game/mod.rs`**：游戏模块入口。声明 manager、memory、offsets、upstream 子模块并公开 `Manager`，同时重导出只读上游模块。
