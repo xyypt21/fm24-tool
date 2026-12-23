@@ -11,24 +11,24 @@
 #![allow(rustdoc::broken_intra_doc_links, rustdoc::invalid_html_tags)]
 
 #[path = "../../upstream/fm-editor/src/bridge/mod.rs"]
-pub mod bridge;
+pub(crate) mod bridge;
 #[path = "../../upstream/fm-editor/src/cache.rs"]
-pub mod cache;
+pub(crate) mod cache;
 #[path = "../../upstream/fm-editor/src/club.rs"]
-pub mod club;
+pub(crate) mod club;
 #[path = "../../upstream/fm-editor/src/club_policy.rs"]
-pub mod club_policy;
+pub(crate) mod club_policy;
 #[path = "../../upstream/fm-editor/src/fields/mod.rs"]
-pub mod fields;
+pub(crate) mod fields;
 #[path = "../../upstream/fm-editor/src/game_date.rs"]
-pub mod game_date;
+pub(crate) mod game_date;
 #[path = "../../upstream/fm-editor/src/game_version.rs"]
-pub mod game_version;
+pub(crate) mod game_version;
 #[path = "../../upstream/fm-editor/src/person.rs"]
-pub mod person;
+pub(crate) mod person;
 #[path = "../../upstream/fm-editor/src/player.rs"]
-pub mod player;
+pub(crate) mod player;
 #[path = "../../upstream/fm-editor/src/process/mod.rs"]
-pub mod process;
+pub(crate) mod process;
 #[path = "../../upstream/fm-editor/src/staff.rs"]
-pub mod staff;
+pub(crate) mod staff;

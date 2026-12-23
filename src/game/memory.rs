@@ -5,28 +5,28 @@ use anyhow::{Result, bail};
 use crate::process::FmProcess;
 
 /// 读取指定地址的指定长度字节。
-pub(super) fn read_bytes(fm: &FmProcess, addr: u64, len: usize) -> Result<Vec<u8>> {
+pub(crate) fn read_bytes(fm: &FmProcess, addr: u64, len: usize) -> Result<Vec<u8>> {
     fm.read_bytes(addr, len).map_err(anyhow::Error::msg)
 }
 
 /// 读取指定地址的 u8。
-pub(super) fn read_u8(fm: &FmProcess, addr: u64) -> Result<u8> {
+pub(crate) fn read_u8(fm: &FmProcess, addr: u64) -> Result<u8> {
     Ok(read_bytes(fm, addr, 1)?[0])
 }
 
 /// 读取指定地址的 u16。
-pub(super) fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
+pub(crate) fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
     let bytes = read_bytes(fm, addr, 2)?;
     Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
 }
 
 /// 读取指定地址的 u64。
-pub(super) fn read_u64(fm: &FmProcess, addr: u64) -> Result<u64> {
+pub(crate) fn read_u64(fm: &FmProcess, addr: u64) -> Result<u64> {
     fm.read_u64(addr).map_err(anyhow::Error::msg)
 }
 
 /// 读取 `base + begin_off` 到 `base + end_off` 的指针数组；空数组返回空列表。
-pub(super) fn read_pointer_vector(
+pub(crate) fn read_pointer_vector(
     fm: &FmProcess,
     base: u64,
     begin_off: u64,

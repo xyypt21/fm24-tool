@@ -13,17 +13,17 @@ use super::squad;
 
 /// 人类主教练对象及其所控俱乐部。
 #[derive(Debug)]
-pub struct Manager {
+pub(crate) struct Manager {
     /// 人类主教练对象在游戏进程内存中的地址。
     #[allow(dead_code)]
-    pub addr: u64,
+    pub(crate) addr: u64,
     /// 人类主教练所控俱乐部。
-    pub club: Club,
+    pub(crate) club: Club,
 }
 
 impl Manager {
-    /// 附加到运行中的 FM24，定位人类主教练并读取所控俱乐部全名。
-    pub fn read() -> Result<Self> {
+    /// 附加到运行中的 FM24，定位人类主教练并读取所控俱乐部及其球员。
+    pub(crate) fn read() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
             bail!("仅支持 FM24，当前为 {}", fm.build.version().display_name());

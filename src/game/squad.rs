@@ -13,7 +13,7 @@ use super::memory::{read_bytes, read_pointer_vector, read_u8, read_u16, read_u64
 use super::offsets::Offsets;
 
 /// 读取俱乐部自有球队及关联球队中的全部真实球员，跳过虚拟球员。
-pub(super) fn read_players(fm: &FmProcess, club: u64, offsets: &Offsets) -> Result<Vec<Player>> {
+pub(crate) fn read_players(fm: &FmProcess, club: u64, offsets: &Offsets) -> Result<Vec<Player>> {
     let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
     let mut teams = read_pointer_vector(
         fm,
