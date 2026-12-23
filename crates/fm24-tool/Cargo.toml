@@ -4,3 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Read controlled FM24 club and players, and raise player CA when the game month advances"
+
+[dependencies]
+fm24-game.workspace = true
+anyhow.workspace = true

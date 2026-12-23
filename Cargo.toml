@@ -8,6 +8,19 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
+[workspace.dependencies]
+fm24-game = { path = "crates/fm24-game" }
+anyhow = "1"
+pelite = { version = "0.10", default-features = false, features = ["mmap"] }
+serde_json = "1"
+dirs = "5"
+windows = { version = "0.61", features = [
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Threading",
+    "Win32_Foundation",
+] }
+
 # Debug 构建加速：不生成调试信息。
 [profile.dev]
 debug = 0

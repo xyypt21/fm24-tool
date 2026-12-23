@@ -4,3 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "FM24 process, memory and squad reading for fm24-tool"
+
+[dependencies]
+anyhow.workspace = true
+dirs.workspace = true
+pelite.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
