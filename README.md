@@ -2,14 +2,17 @@
 
 ## 代码阅读顺序
 
-建议沿着一次真实读取链路阅读，从程序入口走到内存字段：
+建议沿着一次真实读取链路阅读，从程序入口走到内存字段和网页展示：
 
 1. **`src/main.rs`**：程序入口。声明 `core`、`game`、`tool` 三个模块，并把上游模块重导出到 crate 根，最后调用 `tool::run()`。
-2. **`src/tool/mod.rs`**：可执行程序交互入口。当前调用 `Manager::read()` 并把所控俱乐部全名打印到终端。
-3. **`src/game/mod.rs`**：游戏模块入口。声明 manager、memory、offsets、upstream 子模块并公开 `Manager`，同时重导出只读上游模块。
-4. **`src/game/manager.rs`**：业务读取流程。`Manager` 结构体包含人类主教练对象地址 `addr` 与所控俱乐部全名 `club_name`；`Manager::read` 附加 `fm.exe` 并校验 FM24 版本，调用 `Offsets::new()` 汇总本轮偏移，沿主教练根指针和指针数组定位人类主教练，再经上游 `resolve_sub_ptr` 解析所属俱乐部，最后按俱乐部全名偏移读取 `c_full_name`。
-5. **`src/game/memory.rs`**：内存读取基础函数。提供 `read_u64` 和指针数组读取 `read_pointer_vector`。
-6. **`src/game/offsets.rs`**：全部偏移来源。`Offsets` 结构体汇总主教练根指针、主教练指针数组、主教练身份块位移与俱乐部全名字段偏移；`Offsets::new()` 使用上游 FM24 静态布局 `fm24::FM24` 和补充常量填充字段，未覆盖或与实机不一致的偏移放在这里。
-7. **`src/game/upstream.rs`**：用 `#[path]` 原样引入 `upstream/fm-editor` 所需模块，不修改上游内容，并在 rustdoc 中隐藏。
-8. **`upstream/fm-editor/`**：只读上游代码，仅在核对进程附加、schema 偏移、子记录解析或名称读取实现时查看。
-9. **`src/core/mod.rs`**：领域模型、设置与位置表的预留入口，目前待实现。
+2. **`src/tool/mod.rs`**：工具模块入口。启动后台刷新线程和本地网页服务。
+3. **`src/tool/monitor.rs`**：后台监控。启动线程立即读取一次，此后每 10 秒调用 `Manager::read()` 并更新共享 `Snapshot`；`Snapshot` 保存俱乐部全名或最近一次错误，并可编码为接口 JSON。
+4. **`src/tool/web.rs`**：本地 HTTP 服务。监听 `127.0.0.1:8080`，提供主页和 `GET /api/snapshot` 接口，返回内置前端页面和快照 JSON。
+5. **`assets/index.html`**：网页前端。每 10 秒请求 `/api/snapshot`，展示所控俱乐部名称、连接状态或错误信息。
+6. **`src/game/mod.rs`**：游戏模块入口。声明 manager、memory、offsets、upstream 子模块并公开 `Manager`，同时重导出只读上游模块。
+7. **`src/game/manager.rs`**：业务读取流程。`Manager` 结构体包含人类主教练对象地址 `addr` 与所控俱乐部全名 `club_name`；`Manager::read` 附加 `fm.exe` 并校验 FM24 版本，调用 `Offsets::new()` 汇总本轮偏移，沿主教练根指针和指针数组定位人类主教练，再经上游 `resolve_sub_ptr` 解析所属俱乐部，最后按俱乐部全名偏移读取 `c_full_name`。
+8. **`src/game/memory.rs`**：内存读取基础函数。提供 `read_u64` 和指针数组读取 `read_pointer_vector`。
+9. **`src/game/offsets.rs`**：全部偏移来源。`Offsets` 结构体汇总主教练根指针、主教练指针数组、主教练身份块位移与俱乐部全名字段偏移；`Offsets::new()` 使用上游 FM24 静态布局 `fm24::FM24` 和补充常量填充字段，未覆盖或与实机不一致的偏移放在这里。
+10. **`src/game/upstream.rs`**：用 `#[path]` 原样引入 `upstream/fm-editor` 所需模块，不修改上游内容，并在 rustdoc 中隐藏。
+11. **`upstream/fm-editor/`**：只读上游代码，仅在核对进程附加、schema 偏移、子记录解析或名称读取实现时查看。
+12. **`src/core/mod.rs`**：领域模型、设置与位置表的预留入口，目前待实现。

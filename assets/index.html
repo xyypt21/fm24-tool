@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FM24 控制俱乐部</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    main {
+      width: min(92vw, 520px);
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.5rem;
+    }
+
+    .hint {
+      margin: 0 0 1.25rem;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+
+    .card {
+      padding: 1.5rem;
+      border-radius: 12px;
+      background: #ffffff;
+      box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
+    }
+
+    .label {
+      margin: 0 0 0.5rem;
+      color: #6b7280;
+      font-size: 0.85rem;
+    }
+
+    .value {
+      margin: 0;
+      font-size: 2rem;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .value.loading {
+      color: #6b7280;
+    }
+
+    .value.error {
+      color: #b91c1c;
+      font-size: 1.25rem;
+    }
+
+    .status {
+      min-height: 1.2em;
+      margin: 1rem 0 0;
+      color: #6b7280;
+      font-size: 0.85rem;
+      overflow-wrap: anywhere;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #0f172a;
+        color: #f8fafc;
+      }
+
+      .card {
+        background: #1e293b;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+      }
+
+      .hint,
+      .label,
+      .status,
+      .value.loading {
+        color: #94a3b8;
+      }
+
+      .value.error {
+        color: #fca5a5;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>FM24 控制俱乐部</h1>
+    <p class="hint">每 10 秒自动刷新</p>
+    <section class="card">
+      <p class="label">俱乐部名称</p>
+      <p id="club-name" class="value loading">加载中…</p>
+      <p id="status" class="status"></p>
+    </section>
+  </main>
+  <script>
+    const nameEl = document.getElementById("club-name");
+    const statusEl = document.getElementById("status");
+
+    async function refresh() {
+      try {
+        const response = await fetch("/api/snapshot", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+
+        if (data.club_name) {
+          nameEl.textContent = data.club_name;
+          nameEl.classList.remove("loading", "error");
+          statusEl.textContent = data.error || "已连接游戏";
+        } else {
+          nameEl.textContent = "未连接到游戏";
+          nameEl.classList.remove("loading");
+          nameEl.classList.add("error");
+          statusEl.textContent = data.error || "";
+        }
+      } catch (error) {
+        nameEl.textContent = "无法读取状态";
+        nameEl.classList.remove("loading");
+        nameEl.classList.add("error");
+        statusEl.textContent = String(error);
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 10000);
+  </script>
+</body>
+</html>
