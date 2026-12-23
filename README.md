@@ -10,10 +10,12 @@
 4. **`src/tool/web.rs`**：本地 HTTP 服务。监听 `127.0.0.1:8080`，启动后自动用系统默认浏览器打开主页；提供主页和 `GET /api/snapshot` 接口，返回内置前端页面和快照 JSON。
 5. **`assets/index.html`**：网页前端。每 10 秒请求 `/api/snapshot`，展示所控俱乐部名称、球员表格、连接状态或错误信息。
 6. **`src/game/mod.rs`**：游戏模块入口。声明 manager、memory、offsets、squad、upstream 子模块并公开 `Manager`，同时重导出只读上游模块。
-7. **`src/game/manager.rs`**：业务读取流程。`Manager` 结构体包含人类主教练对象地址 `addr`、所控俱乐部全名 `club_name` 与全部球员 `players`；`Manager::read` 附加 `fm.exe` 并校验 FM24 版本，调用 `Offsets::new()` 汇总本轮偏移，沿主教练根指针和指针数组定位人类主教练，再经上游 `resolve_sub_ptr` 解析所属俱乐部，读取 `c_full_name` 并交给 `squad` 读取球员。
+7. **`src/game/manager.rs`**：业务读取流程。`Manager` 结构体包含人类主教练对象地址 `addr` 与所控俱乐部 `club: Club`；`Manager::read` 附加 `fm.exe` 并校验 FM24 版本，调用 `Offsets::new()` 汇总本轮偏移，沿主教练根指针和指针数组定位人类主教练，再经上游 `resolve_sub_ptr` 解析所属俱乐部，读取 `c_full_name` 并交给 `squad` 读取球员，最后组装为 `Club`。
 8. **`src/game/squad.rs`**：球员读取流程。从俱乐部自有球队和关联球队的球员指针数组读取全部球员，按 vtable 识别普通球员、球员兼职员与虚拟球员（跳过虚拟球员），读取姓名、位置、CA、PA 与年龄，最后按 CA、PA 降序及姓名排序。
 9. **`src/game/memory.rs`**：内存读取基础函数。提供 `read_bytes`、`read_u8`、`read_u16`、`read_u64` 和指针数组读取 `read_pointer_vector`。
 10. **`src/game/offsets.rs`**：全部偏移来源。`Offsets` 结构体汇总主教练、俱乐部球队、球队球员、球员 vtable、球员字段与位置字段偏移；`Offsets::new()` 使用上游 FM24 静态布局 `fm24::FM24` 和补充常量填充字段，未覆盖或与实机不一致的偏移放在这里。
 11. **`src/game/upstream.rs`**：用 `#[path]` 原样引入 `upstream/fm-editor` 所需模块，不修改上游内容，并在 rustdoc 中隐藏。
 12. **`upstream/fm-editor/`**：只读上游代码，仅在核对进程附加、schema 偏移、子记录解析或名称读取实现时查看。
-13. **`src/core/mod.rs`**：领域模型入口，导出 `src/core/player.rs` 中的 `Player`、位置字段 `POSITION_FIELDS` 与排序函数 `sort_players`。
+13. **`src/core/mod.rs`**：领域模型入口，导出 `Club`、`Player`、位置字段 `POSITION_FIELDS` 与排序函数 `sort_players`。
+14. **`src/core/club.rs`**：俱乐部模型。`Club` 包含俱乐部对象地址 `addr`、全名 `name` 与全部球员 `players`。
+15. **`src/core/player.rs`**：球员模型。定义 `Player` 及位置字段表 `POSITION_FIELDS`，并提供按 CA、PA、姓名排序的 `sort_players`。

@@ -2,7 +2,7 @@
 
 use anyhow::{Result, anyhow, bail};
 
-use crate::core::Player;
+use crate::core::Club;
 use crate::fields::resolve_sub_ptr;
 use crate::game_version::GameVersion;
 use crate::process::FmProcess;
@@ -11,16 +11,14 @@ use super::memory::{read_pointer_vector, read_u64};
 use super::offsets::Offsets;
 use super::squad;
 
-/// 人类主教练对象及其所控俱乐部信息。
+/// 人类主教练对象及其所控俱乐部。
 #[derive(Debug)]
 pub struct Manager {
     /// 人类主教练对象在游戏进程内存中的地址。
     #[allow(dead_code)]
     pub addr: u64,
-    /// 人类主教练所控俱乐部的全名。
-    pub club_name: String,
-    /// 所控俱乐部全部球队中的真实球员，按 CA、PA 降序及姓名排序。
-    pub players: Vec<Player>,
+    /// 人类主教练所控俱乐部。
+    pub club: Club,
 }
 
 impl Manager {
@@ -62,11 +60,14 @@ fn read_manager(fm: &FmProcess) -> Result<Manager> {
     let club = resolve_sub_ptr(fm, manager_base, "club", fm.schemas().staff_sub_records)
         .ok_or_else(|| anyhow!("无法解析人类主教练的 club"))?;
     let name_ptr = read_u64(fm, club + offsets.club_name_offset)?;
-    let club_name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
+    let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
     let players = squad::read_players(fm, club, &offsets)?;
     Ok(Manager {
         addr,
-        club_name,
-        players,
+        club: Club {
+            addr: club,
+            name,
+            players,
+        },
     })
 }

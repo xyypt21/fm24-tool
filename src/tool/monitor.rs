@@ -37,8 +37,8 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
         loop {
             let snapshot = match Manager::read() {
                 Ok(manager) => SnapshotState::Ready {
-                    club_name: manager.club_name,
-                    players: manager.players,
+                    club_name: manager.club.name,
+                    players: manager.club.players,
                 },
                 Err(error) => SnapshotState::Failed {
                     error: format!("{error:#}"),
