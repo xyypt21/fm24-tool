@@ -1,9 +1,10 @@
 //! 本地网页服务与前端页面。
 
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
+use arc_swap::ArcSwap;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 use super::monitor::Snapshot;
@@ -12,7 +13,7 @@ use super::monitor::Snapshot;
 const INDEX_HTML: &str = include_str!("../../assets/index.html");
 
 /// 在 `127.0.0.1:8080` 启动 HTTP 服务：提供主页与 `/api/snapshot` 快照接口。
-pub(crate) fn serve(state: Arc<Mutex<Snapshot>>) -> Result<()> {
+pub(crate) fn serve(state: Arc<ArcSwap<Snapshot>>) -> Result<()> {
     let server =
         Server::http("127.0.0.1:8080").map_err(|error| anyhow!("无法启动本地网页服务：{error}"))?;
     println!("网页界面：http://127.0.0.1:8080");
@@ -23,22 +24,15 @@ pub(crate) fn serve(state: Arc<Mutex<Snapshot>>) -> Result<()> {
     Ok(())
 }
 
-/// 启动系统默认浏览器打开指定地址；失败时只提示，不影响服务运行。
+/// 用 Windows 默认浏览器打开指定地址；失败时只提示，不影响服务运行。
 fn open_browser(url: &str) {
-    let result = if cfg!(target_os = "windows") {
-        Command::new("cmd").args(["/C", "start", "", url]).spawn()
-    } else if cfg!(target_os = "macos") {
-        Command::new("open").arg(url).spawn()
-    } else {
-        Command::new("xdg-open").arg(url).spawn()
-    };
-    if let Err(error) = result {
+    if let Err(error) = Command::new("cmd").args(["/C", "start", "", url]).spawn() {
         eprintln!("无法自动打开浏览器：{error}");
     }
 }
 
 /// 处理单个 HTTP 请求。
-fn handle(request: Request, state: &Arc<Mutex<Snapshot>>) {
+fn handle(request: Request, state: &Arc<ArcSwap<Snapshot>>) {
     let path = request.url().split('?').next().unwrap_or("").to_string();
     let result = if request.method() != &Method::Get {
         respond(
@@ -50,10 +44,7 @@ fn handle(request: Request, state: &Arc<Mutex<Snapshot>>) {
     } else if path == "/" || path == "/index.html" {
         respond(request, 200, INDEX_HTML, "text/html; charset=utf-8")
     } else if path == "/api/snapshot" {
-        let body = match state.lock() {
-            Ok(snapshot) => snapshot.to_json(),
-            Err(_) => r#"{"club_name":null,"error":"状态读取失败"}"#.to_string(),
-        };
+        let body = state.load().to_json();
         respond(request, 200, &body, "application/json; charset=utf-8")
     } else {
         respond(request, 404, "Not Found", "text/plain; charset=utf-8")

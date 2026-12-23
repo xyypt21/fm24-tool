@@ -1,8 +1,11 @@
 //! 后台监控：每 10 秒读取一次所控俱乐部信息并更新共享快照。
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
+
+use arc_swap::ArcSwap;
+use serde::Serialize;
 
 use crate::game::Manager;
 
@@ -10,7 +13,7 @@ use crate::game::Manager;
 const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
 
 /// 最近一次读取结果。
-#[derive(Clone, Default)]
+#[derive(Clone, Default, Serialize)]
 pub(crate) struct Snapshot {
     /// 所控俱乐部全名；读取成功时有值。
     pub(crate) club_name: Option<String>,
@@ -21,17 +24,13 @@ pub(crate) struct Snapshot {
 impl Snapshot {
     /// 编码为前端接口使用的 JSON。
     pub(crate) fn to_json(&self) -> String {
-        serde_json::json!({
-            "club_name": self.club_name.as_deref(),
-            "error": self.error.as_deref(),
-        })
-        .to_string()
+        serde_json::to_string(self).expect("快照 JSON 序列化失败")
     }
 }
 
 /// 启动后台刷新线程，立即读取一次，之后每 10 秒刷新快照。
-pub(crate) fn spawn() -> Arc<Mutex<Snapshot>> {
-    let state = Arc::new(Mutex::new(Snapshot::default()));
+pub(crate) fn spawn() -> Arc<ArcSwap<Snapshot>> {
+    let state = Arc::new(ArcSwap::from_pointee(Snapshot::default()));
     let shared = Arc::clone(&state);
     thread::spawn(move || {
         loop {
@@ -45,9 +44,7 @@ pub(crate) fn spawn() -> Arc<Mutex<Snapshot>> {
                     error: Some(format!("{error:#}")),
                 },
             };
-            if let Ok(mut current) = shared.lock() {
-                *current = snapshot;
-            }
+            shared.store(Arc::new(snapshot));
             thread::sleep(REFRESH_INTERVAL);
         }
     });
