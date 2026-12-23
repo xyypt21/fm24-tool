@@ -8,7 +8,7 @@ mod memory;
 mod offsets;
 mod upstream;
 
-pub(crate) use manager::read_controlled_club_name;
+pub(crate) use manager::Manager;
 
 // 上游源码内部使用 `crate::fields` 等路径，这里重导出对应模块供 crate 根再导出。
 // 这些模块来自只读上游，生成的 rustdoc 中不展示。
