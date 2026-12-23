@@ -20,7 +20,8 @@
     }
 
     main {
-      width: min(92vw, 520px);
+      width: min(92vw, 960px);
+      padding: 2rem 0;
     }
 
     h1 {
@@ -39,6 +40,10 @@
       border-radius: 12px;
       background: #ffffff;
       box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
+    }
+
+    .card + .card {
+      margin-top: 1rem;
     }
 
     .label {
@@ -71,6 +76,34 @@
       overflow-wrap: anywhere;
     }
 
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      padding: 0.55rem 0.65rem;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      color: #6b7280;
+      font-weight: 600;
+    }
+
+    td.numeric,
+    th.numeric {
+      text-align: right;
+    }
+
     @media (prefers-color-scheme: dark) {
       body {
         background: #0f172a;
@@ -85,12 +118,18 @@
       .hint,
       .label,
       .status,
-      .value.loading {
+      .value.loading,
+      th {
         color: #94a3b8;
       }
 
       .value.error {
         color: #fca5a5;
+      }
+
+      th,
+      td {
+        border-bottom-color: #334155;
       }
     }
   </style>
@@ -104,10 +143,53 @@
       <p id="club-name" class="value loading">加载中…</p>
       <p id="status" class="status"></p>
     </section>
+    <section id="players-card" class="card" hidden>
+      <p id="players-label" class="label">球员</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>姓名</th>
+              <th>位置</th>
+              <th class="numeric">年龄</th>
+              <th class="numeric">CA</th>
+              <th class="numeric">PA</th>
+            </tr>
+          </thead>
+          <tbody id="players-body"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
   <script>
     const nameEl = document.getElementById("club-name");
     const statusEl = document.getElementById("status");
+    const playersCard = document.getElementById("players-card");
+    const playersLabel = document.getElementById("players-label");
+    const playersBody = document.getElementById("players-body");
+
+    function renderPlayers(players) {
+      playersBody.replaceChildren();
+      for (const player of players) {
+        const row = document.createElement("tr");
+        const cells = [
+          [player.name, ""],
+          [player.positions.join(" / "), ""],
+          [String(player.age), "numeric"],
+          [String(player.ca), "numeric"],
+          [String(player.pa), "numeric"],
+        ];
+        for (const [text, className] of cells) {
+          const cell = document.createElement("td");
+          cell.textContent = text;
+          if (className) cell.className = className;
+          row.appendChild(cell);
+        }
+        playersBody.appendChild(row);
+      }
+      playersLabel.textContent = `球员（${players.length}）`;
+      playersCard.hidden = false;
+    }
 
     async function refresh() {
       try {
@@ -119,22 +201,26 @@
           nameEl.textContent = data.club_name;
           nameEl.classList.remove("loading", "error");
           statusEl.textContent = "已连接游戏";
+          renderPlayers(data.players);
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
           nameEl.classList.remove("loading");
           nameEl.classList.add("error");
           statusEl.textContent = data.error;
+          playersCard.hidden = true;
         } else {
           nameEl.textContent = "加载中…";
           nameEl.classList.add("loading");
           nameEl.classList.remove("error");
           statusEl.textContent = "";
+          playersCard.hidden = true;
         }
       } catch (error) {
         nameEl.textContent = "无法读取状态";
         nameEl.classList.remove("loading");
         nameEl.classList.add("error");
         statusEl.textContent = String(error);
+        playersCard.hidden = true;
       }
     }
 

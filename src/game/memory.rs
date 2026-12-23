@@ -1,8 +1,24 @@
-//! 游戏内存读取基础函数：u64 与指针数组读取。
+//! 游戏内存读取基础函数：字节、整数与指针数组读取。
 
 use anyhow::{Result, bail};
 
 use crate::process::FmProcess;
+
+/// 读取指定地址的指定长度字节。
+pub(super) fn read_bytes(fm: &FmProcess, addr: u64, len: usize) -> Result<Vec<u8>> {
+    fm.read_bytes(addr, len).map_err(anyhow::Error::msg)
+}
+
+/// 读取指定地址的 u8。
+pub(super) fn read_u8(fm: &FmProcess, addr: u64) -> Result<u8> {
+    Ok(read_bytes(fm, addr, 1)?[0])
+}
+
+/// 读取指定地址的 u16。
+pub(super) fn read_u16(fm: &FmProcess, addr: u64) -> Result<u16> {
+    let bytes = read_bytes(fm, addr, 2)?;
+    Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
+}
 
 /// 读取指定地址的 u64。
 pub(super) fn read_u64(fm: &FmProcess, addr: u64) -> Result<u64> {

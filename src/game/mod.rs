@@ -6,6 +6,7 @@
 mod manager;
 mod memory;
 mod offsets;
+mod squad;
 mod upstream;
 
 pub(crate) use manager::Manager;

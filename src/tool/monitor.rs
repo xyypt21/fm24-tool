@@ -7,6 +7,7 @@ use std::time::Duration;
 use arc_swap::ArcSwap;
 use serde::Serialize;
 
+use crate::core::Player;
 use crate::game::Manager;
 
 /// 刷新间隔。
@@ -19,8 +20,11 @@ pub(crate) enum SnapshotState {
     /// 尚未完成首次读取。
     #[default]
     Loading,
-    /// 读取成功，包含所控俱乐部全名。
-    Ready { club_name: String },
+    /// 读取成功，包含所控俱乐部全名与全部球员。
+    Ready {
+        club_name: String,
+        players: Vec<Player>,
+    },
     /// 读取失败，包含最近一次错误信息。
     Failed { error: String },
 }
@@ -34,6 +38,7 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
             let snapshot = match Manager::read() {
                 Ok(manager) => SnapshotState::Ready {
                     club_name: manager.club_name,
+                    players: manager.players,
                 },
                 Err(error) => SnapshotState::Failed {
                     error: format!("{error:#}"),
