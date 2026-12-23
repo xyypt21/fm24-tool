@@ -37,7 +37,7 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
     thread::spawn(move || {
         let mut session = None;
         loop {
-            let snapshot = match read_manager(&mut session) {
+            let snapshot = match read_with_session(&mut session) {
                 Ok(manager) => SnapshotState::Ready {
                     club_name: manager.club.name,
                     players: manager.club.players,
@@ -53,8 +53,8 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
     state
 }
 
-/// 复用已附加的会话读取；未附加或读取失败时清空会话，下次刷新重新附加。
-fn read_manager(session: &mut Option<Session>) -> Result<Manager> {
+/// 通过会话读取最新状态；未附加或读取失败时清空会话，下次刷新重新附加。
+fn read_with_session(session: &mut Option<Session>) -> Result<Manager> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
