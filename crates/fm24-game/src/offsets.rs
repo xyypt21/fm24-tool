@@ -5,8 +5,20 @@
 //!
 //! 来源：fm_offsets_info.json 的 human_manager_chain，以及实机内存确认。
 
+use anyhow::{Result, anyhow};
+
+use crate::process::FmProcess;
+
 /// fm.exe 模块相对偏移：指向人类主教练容器对象。
 pub(crate) const MANAGER_ROOT: u64 = 0x6365118;
 /// 容器对象内主教练指针数组起止偏移（数组只有 1 个元素：人类主教练对象）。
 pub(crate) const MANAGER_VEC_BEGIN: u64 = 0x18;
 pub(crate) const MANAGER_VEC_END: u64 = 0x20;
+
+/// 从上游 schema 查找字段偏移；字段未映射时报错。
+pub(super) fn lookup_schema_offset(fm: &FmProcess, field: &str) -> Result<u64> {
+    fm.schemas()
+        .offset_of(field)
+        .map(|offset| offset as u64)
+        .ok_or_else(|| anyhow!("{field} 未映射"))
+}

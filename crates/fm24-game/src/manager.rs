@@ -4,8 +4,8 @@ use anyhow::{Result, anyhow, bail};
 
 use crate::fields::resolve_sub_ptr;
 use crate::game_version::GameVersion;
-use crate::memory::{checked_add, lookup_schema_offset, read_pointer_vector, read_u64};
-use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END};
+use crate::memory::{checked_add, read_pointer_vector, read_u64};
+use crate::offsets::{MANAGER_ROOT, MANAGER_VEC_BEGIN, MANAGER_VEC_END, lookup_schema_offset};
 use crate::process::FmProcess;
 
 /// 附加到运行中的 FM24，并读取人类主教练所控制俱乐部的全名。

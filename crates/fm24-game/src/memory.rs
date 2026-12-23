@@ -1,4 +1,4 @@
-//! 游戏内存读取基础函数：指针数组与 schema 字段偏移。
+//! 游戏内存读取基础函数：地址偏移检查、u64 与指针数组读取。
 
 use anyhow::{Result, anyhow, bail};
 
@@ -13,14 +13,6 @@ pub(super) fn checked_add(base: u64, offset: u64, label: &str) -> Result<u64> {
 /// 读取指定地址的 u64。
 pub(super) fn read_u64(fm: &FmProcess, addr: u64) -> Result<u64> {
     fm.read_u64(addr).map_err(anyhow::Error::msg)
-}
-
-/// 从上游 schema 查找字段偏移；字段未映射时报错。
-pub(super) fn lookup_schema_offset(fm: &FmProcess, field: &str) -> Result<u64> {
-    fm.schemas()
-        .offset_of(field)
-        .map(|offset| offset as u64)
-        .ok_or_else(|| anyhow!("{field} 未映射"))
 }
 
 /// 读取 `base + begin_off` 到 `base + end_off` 的指针数组；空数组返回空列表。
