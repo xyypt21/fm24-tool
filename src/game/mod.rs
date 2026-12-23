@@ -8,12 +8,12 @@ mod memory;
 mod offsets;
 mod upstream;
 
-pub use manager::read_controlled_club_name;
+pub(crate) use manager::read_controlled_club_name;
 
-// 上游源码内部使用 `crate::fields` 等路径，这里在 crate 根重导出对应模块。
+// 上游源码内部使用 `crate::fields` 等路径，这里重导出对应模块供 crate 根再导出。
 // 这些模块来自只读上游，生成的 rustdoc 中不展示。
 #[doc(hidden)]
-pub use upstream::{
+pub(crate) use upstream::{
     bridge, cache, club, club_policy, fields, game_date, game_version, person, player, process,
     staff,
 };

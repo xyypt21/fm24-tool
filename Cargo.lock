@@ -42,11 +42,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "fm24-core"
-version = "0.1.0"
-
-[[package]]
-name = "fm24-game"
+name = "fm24-tool"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -54,14 +50,6 @@ dependencies = [
  "pelite",
  "serde_json",
  "windows",
-]
-
-[[package]]
-name = "fm24-tool"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "fm24-game",
 ]
 
 [[package]]

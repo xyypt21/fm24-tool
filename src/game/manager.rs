@@ -4,9 +4,10 @@ use anyhow::{Result, anyhow, bail};
 
 use crate::fields::resolve_sub_ptr;
 use crate::game_version::GameVersion;
-use crate::memory::{checked_add, read_pointer_vector, read_u64};
-use crate::offsets::Offsets;
 use crate::process::FmProcess;
+
+use super::memory::{checked_add, read_pointer_vector, read_u64};
+use super::offsets::Offsets;
 
 /// 附加到运行中的 FM24，并读取人类主教练所控制俱乐部的全名。
 pub fn read_controlled_club_name() -> Result<String> {
