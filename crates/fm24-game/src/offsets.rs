@@ -6,7 +6,7 @@
 
 use anyhow::{Result, anyhow};
 
-use crate::process::FmProcess;
+use crate::fields::ReleaseLayout;
 
 /// fm.exe 模块相对偏移：指向人类主教练容器对象。
 const MANAGER_ROOT: u64 = 0x6365118;
@@ -30,21 +30,20 @@ pub(crate) struct Offsets {
 
 impl Offsets {
     /// 汇总本轮读取所需偏移：补充常量与从上游 schema 查询的字段偏移。
-    pub(crate) fn new(fm: &FmProcess) -> Result<Self> {
-        let schema = fm.schemas();
+    pub(crate) fn new(schema: &'static ReleaseLayout) -> Result<Self> {
         Ok(Self {
             manager_root: MANAGER_ROOT,
             manager_vec_begin: MANAGER_VEC_BEGIN,
             manager_vec_end: MANAGER_VEC_END,
             human_manager_shift: schema.human_manager_shift as u64,
-            club_name_offset: lookup_schema_offset(fm, "c_full_name")?,
+            club_name_offset: lookup_schema_offset(schema, "c_full_name")?,
         })
     }
 }
 
 /// 从上游 schema 查找字段偏移；字段未映射时报错。
-fn lookup_schema_offset(fm: &FmProcess, field: &str) -> Result<u64> {
-    fm.schemas()
+fn lookup_schema_offset(schema: &'static ReleaseLayout, field: &str) -> Result<u64> {
+    schema
         .offset_of(field)
         .map(|offset| offset as u64)
         .ok_or_else(|| anyhow!("{field} 未映射"))

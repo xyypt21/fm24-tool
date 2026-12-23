@@ -20,7 +20,8 @@ pub fn read_controlled_club_name() -> Result<String> {
 /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
 /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名。
 fn read_club_name(fm: &FmProcess) -> Result<String> {
-    let offsets = Offsets::new(fm)?;
+    let schema = fm.schemas();
+    let offsets = Offsets::new(schema)?;
     let root = checked_add(fm.gp_base, offsets.manager_root, "主教练根指针")?;
     let container = read_u64(fm, root)?;
     let managers = read_pointer_vector(
@@ -40,7 +41,6 @@ fn read_club_name(fm: &FmProcess) -> Result<String> {
         }
     };
 
-    let schema = fm.schemas();
     let manager_base = checked_add(manager, offsets.human_manager_shift, "人类主教练身份块")?;
     // 上游 resolve_sub_ptr 按子记录父子链一次解析 employment -> team -> club。
     let club = resolve_sub_ptr(fm, manager_base, "club", schema.staff_sub_records)
