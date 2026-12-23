@@ -1,5 +1,6 @@
 //! 本地网页服务与前端页面。
 
+use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Result, anyhow};
@@ -15,10 +16,25 @@ pub(crate) fn serve(state: Arc<Mutex<Snapshot>>) -> Result<()> {
     let server =
         Server::http("127.0.0.1:8080").map_err(|error| anyhow!("无法启动本地网页服务：{error}"))?;
     println!("网页界面：http://127.0.0.1:8080");
+    open_browser("http://127.0.0.1:8080");
     for request in server.incoming_requests() {
         handle(request, &state);
     }
     Ok(())
+}
+
+/// 启动系统默认浏览器打开指定地址；失败时只提示，不影响服务运行。
+fn open_browser(url: &str) {
+    let result = if cfg!(target_os = "windows") {
+        Command::new("cmd").args(["/C", "start", "", url]).spawn()
+    } else if cfg!(target_os = "macos") {
+        Command::new("open").arg(url).spawn()
+    } else {
+        Command::new("xdg-open").arg(url).spawn()
+    };
+    if let Err(error) = result {
+        eprintln!("无法自动打开浏览器：{error}");
+    }
 }
 
 /// 处理单个 HTTP 请求。
