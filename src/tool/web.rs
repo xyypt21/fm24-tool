@@ -44,7 +44,7 @@ fn handle(request: Request, state: &Arc<ArcSwap<SnapshotState>>) {
     } else if path == "/" || path == "/index.html" {
         respond(request, 200, INDEX_HTML, "text/html; charset=utf-8")
     } else if path == "/api/snapshot" {
-        let body = state.load().to_json();
+        let body = serde_json::to_string(&**state.load()).expect("快照 JSON 序列化失败");
         respond(request, 200, &body, "application/json; charset=utf-8")
     } else {
         respond(request, 404, "Not Found", "text/plain; charset=utf-8")

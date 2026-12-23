@@ -25,13 +25,6 @@ pub(crate) enum SnapshotState {
     Failed { error: String },
 }
 
-impl SnapshotState {
-    /// 编码为前端接口使用的 JSON。
-    pub(crate) fn to_json(&self) -> String {
-        serde_json::to_string(self).expect("快照 JSON 序列化失败")
-    }
-}
-
 /// 启动后台刷新线程，立即读取一次，之后每 10 秒刷新快照。
 pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
     let state = Arc::new(ArcSwap::from_pointee(SnapshotState::default()));
