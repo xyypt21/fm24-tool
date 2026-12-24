@@ -14,7 +14,9 @@ mod game;
 mod tool;
 
 fn main() {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
+        .target(env_logger::Target::Stdout)
+        .init();
     if let Err(error) = tool::run() {
         error!("{error:#}");
         std::process::exit(1);

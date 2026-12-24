@@ -22,7 +22,7 @@ pub(crate) struct Session {
 impl Session {
     /// 附加到运行中的 FM24，校验游戏版本并记录当前游戏日期。
     pub(crate) fn attach() -> Result<Self> {
-        let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
+        let fm = attach_game().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
             bail!("仅支持 FM24，当前为 {}", fm.build.version().display_name());
         }
@@ -76,6 +76,47 @@ impl Session {
         }
         self.last_game_date = game_date;
         Ok(Club { name, players })
+    }
+}
+
+/// 附加游戏进程；Windows 上临时屏蔽上游附加检测输出到 stderr 的日志。
+fn attach_game() -> std::result::Result<FmProcess, String> {
+    #[cfg(windows)]
+    let _guard = StderrGuard::silence();
+    FmProcess::attach()
+}
+
+/// 临时把标准错误重定向到 NUL，离开作用域时恢复。
+#[cfg(windows)]
+struct StderrGuard {
+    previous: windows::Win32::Foundation::HANDLE,
+    _nul: std::fs::File,
+}
+
+#[cfg(windows)]
+impl StderrGuard {
+    fn silence() -> Option<Self> {
+        use std::fs::OpenOptions;
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, SetStdHandle};
+
+        let previous = unsafe { GetStdHandle(STD_ERROR_HANDLE) }.ok()?;
+        let nul = OpenOptions::new().write(true).open("NUL").ok()?;
+        unsafe { SetStdHandle(STD_ERROR_HANDLE, HANDLE(nul.as_raw_handle())) }.ok()?;
+        Some(Self {
+            previous,
+            _nul: nul,
+        })
+    }
+}
+
+#[cfg(windows)]
+impl Drop for StderrGuard {
+    fn drop(&mut self) {
+        use windows::Win32::System::Console::{STD_ERROR_HANDLE, SetStdHandle};
+
+        let _ = unsafe { SetStdHandle(STD_ERROR_HANDLE, self.previous) };
     }
 }
 
