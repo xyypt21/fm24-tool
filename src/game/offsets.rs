@@ -68,7 +68,7 @@ pub(crate) struct Offsets {
 }
 
 impl Offsets {
-    /// 汇总本轮读取所需偏移：补充常量与 FM24 静态 schema 字段偏移。
+    /// 汇总读取所需偏移：补充常量与 FM24 静态 schema 字段偏移。
     pub(crate) fn new() -> Result<Self> {
         let positions = FM24
             .fields_for_category(Entity::Player, Category::Positions)

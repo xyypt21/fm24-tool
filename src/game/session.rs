@@ -13,16 +13,18 @@ use crate::process::FmProcess;
 /// 与运行中的 FM24 建立的读取会话。
 pub(crate) struct Session {
     fm: FmProcess,
+    offsets: Offsets,
 }
 
 impl Session {
-    /// 附加到运行中的 FM24，并校验游戏版本。
+    /// 附加到运行中的 FM24，校验游戏版本并准备好读取偏移。
     pub(crate) fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
             bail!("仅支持 FM24，当前为 {}", fm.build.version().display_name());
         }
-        Ok(Self { fm })
+        let offsets = Offsets::new()?;
+        Ok(Self { fm, offsets })
     }
 
     /// 复用已附加的进程读取人类主教练所控俱乐部及球员。
@@ -31,7 +33,7 @@ impl Session {
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
     pub(crate) fn read_club(&self) -> Result<Club> {
         let fm = &self.fm;
-        let offsets = Offsets::new()?;
+        let offsets = &self.offsets;
         let root = fm.gp_base + offsets.manager_root;
         let container = read_u64(fm, root)?;
         let managers = read_pointer_vector(
@@ -57,7 +59,7 @@ impl Session {
             .ok_or_else(|| anyhow!("无法解析人类主教练的 club"))?;
         let name_ptr = read_u64(fm, club + offsets.club_name_offset)?;
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
-        let players = squad::read_players(fm, club, &offsets)?;
+        let players = squad::read_players(fm, club, offsets)?;
         Ok(Club {
             addr: club,
             name,
