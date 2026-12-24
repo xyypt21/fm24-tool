@@ -12,14 +12,10 @@ pub(crate) fn calendar_date(date: GameDate) -> Result<Date> {
 }
 
 /// 返回指定年份的生日；2 月 29 日出生者在非闰年按 3 月 1 日过生日。
-fn birthday_in_year(dob: Date, year: i32) -> Option<Date> {
-    Date::from_calendar_date(year, dob.month(), dob.day())
-        .ok()
-        .or_else(|| {
-            (dob.month() == Month::February && dob.day() == 29)
-                .then(|| Date::from_calendar_date(year, Month::March, 1).ok())
-                .flatten()
-        })
+fn birthday_in_year(dob: Date, year: i32) -> Result<Date> {
+    dob.replace_year(year)
+        .or_else(|_| Date::from_calendar_date(year, Month::March, 1))
+        .map_err(|error| anyhow!("出生日期超出可计算范围：{error}"))
 }
 
 /// 计算保留一位小数的年龄：满岁数加上一岁区间内已过天数占该区间总天数的比例。
@@ -30,16 +26,13 @@ pub(crate) fn decimal_age(dob: Date, today: Date) -> Result<f64> {
     if dob > today {
         bail!("生日晚于游戏日期");
     }
-    let mut years = today.year() - dob.year();
-    let mut birthday =
-        birthday_in_year(dob, today.year()).ok_or_else(|| anyhow!("出生日期超出可计算范围"))?;
-    if today < birthday {
-        years -= 1;
-        birthday = birthday_in_year(dob, today.year() - 1)
-            .ok_or_else(|| anyhow!("出生日期超出可计算范围"))?;
-    }
-    let next_birthday = birthday_in_year(dob, birthday.year() + 1)
-        .ok_or_else(|| anyhow!("出生日期超出可计算范围"))?;
+    let this_year = birthday_in_year(dob, today.year())?;
+    let (birthday, next_birthday) = if today >= this_year {
+        (this_year, birthday_in_year(dob, today.year() + 1)?)
+    } else {
+        (birthday_in_year(dob, today.year() - 1)?, this_year)
+    };
+    let years = birthday.year() - dob.year();
     let elapsed = today.to_julian_day() - birthday.to_julian_day();
     let interval = next_birthday.to_julian_day() - birthday.to_julian_day();
 

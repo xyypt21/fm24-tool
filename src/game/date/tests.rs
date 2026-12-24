@@ -1,7 +1,5 @@
 //! 游戏内日期换算与年龄计算的测试。
 
-use std::fmt::Debug;
-
 use super::*;
 
 #[test]
@@ -77,16 +75,19 @@ fn future_birthday_returns_error() {
 
 #[test]
 fn invalid_game_dates_are_rejected() {
-    fn assert_err<T: Debug>(result: Result<T>) {
-        assert!(result.is_err());
-    }
-    assert_err(calendar_date(GameDate { day: 0, year: 2026 }));
-    assert_err(calendar_date(GameDate {
-        day: 366,
-        year: 2026,
-    }));
-    assert_err(calendar_date(GameDate {
-        day: 1,
-        year: 65535,
-    }));
+    assert!(calendar_date(GameDate { day: 0, year: 2026 }).is_err());
+    assert!(
+        calendar_date(GameDate {
+            day: 366,
+            year: 2026
+        })
+        .is_err()
+    );
+    assert!(
+        calendar_date(GameDate {
+            day: 1,
+            year: 65535
+        })
+        .is_err()
+    );
 }
