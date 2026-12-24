@@ -10,7 +10,6 @@ mod session;
 mod squad;
 mod upstream;
 
-pub(crate) use manager::Manager;
 pub(crate) use session::Session;
 
 // 上游源码内部使用 `crate::fields` 等路径，这里重导出对应模块供 crate 根再导出。

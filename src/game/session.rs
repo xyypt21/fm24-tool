@@ -2,10 +2,11 @@
 
 use anyhow::{Result, bail};
 
+use crate::core::Club;
 use crate::game_version::GameVersion;
 use crate::process::FmProcess;
 
-use super::manager::{Manager, read_controlled_manager};
+use super::manager::read_controlled_club;
 
 /// 与运行中的 FM24 建立的读取会话。
 pub(crate) struct Session {
@@ -22,8 +23,8 @@ impl Session {
         Ok(Self { fm })
     }
 
-    /// 复用已附加的进程读取人类主教练及其所控俱乐部和球员。
-    pub(crate) fn read_manager(&self) -> Result<Manager> {
-        read_controlled_manager(&self.fm)
+    /// 复用已附加的进程读取人类主教练所控俱乐部及球员。
+    pub(crate) fn read_club(&self) -> Result<Club> {
+        read_controlled_club(&self.fm)
     }
 }

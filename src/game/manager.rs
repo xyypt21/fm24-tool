@@ -10,19 +10,9 @@ use super::memory::{read_pointer_vector, read_u64};
 use super::offsets::Offsets;
 use super::squad;
 
-/// 人类主教练对象及其所控俱乐部。
-#[derive(Debug)]
-pub(crate) struct Manager {
-    /// 人类主教练对象在游戏进程内存中的地址。
-    #[allow(dead_code)]
-    pub(crate) addr: u64,
-    /// 人类主教练所控俱乐部。
-    pub(crate) club: Club,
-}
-
 /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
 /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
-pub(crate) fn read_controlled_manager(fm: &FmProcess) -> Result<Manager> {
+pub(crate) fn read_controlled_club(fm: &FmProcess) -> Result<Club> {
     let offsets = Offsets::new()?;
     let root = fm.gp_base + offsets.manager_root;
     let container = read_u64(fm, root)?;
@@ -50,12 +40,9 @@ pub(crate) fn read_controlled_manager(fm: &FmProcess) -> Result<Manager> {
     let name_ptr = read_u64(fm, club + offsets.club_name_offset)?;
     let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
     let players = squad::read_players(fm, club, &offsets)?;
-    Ok(Manager {
-        addr,
-        club: Club {
-            addr: club,
-            name,
-            players,
-        },
+    Ok(Club {
+        addr: club,
+        name,
+        players,
     })
 }

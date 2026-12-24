@@ -8,8 +8,8 @@ use anyhow::Result;
 use arc_swap::ArcSwap;
 use serde::Serialize;
 
-use crate::core::Player;
-use crate::game::{Manager, Session};
+use crate::core::{Club, Player};
+use crate::game::Session;
 
 /// 刷新间隔。
 const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
@@ -38,9 +38,9 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
         let mut session = None;
         loop {
             let snapshot = match read_with_session(&mut session) {
-                Ok(manager) => SnapshotState::Ready {
-                    club_name: manager.club.name,
-                    players: manager.club.players,
+                Ok(club) => SnapshotState::Ready {
+                    club_name: club.name,
+                    players: club.players,
                 },
                 Err(error) => SnapshotState::Failed {
                     error: format!("{error:#}"),
@@ -54,11 +54,11 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
 }
 
 /// 通过会话读取最新状态；未附加或读取失败时清空会话，下次刷新重新附加。
-fn read_with_session(session: &mut Option<Session>) -> Result<Manager> {
+fn read_with_session(session: &mut Option<Session>) -> Result<Club> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
-    let result = session.as_ref().expect("会话已附加").read_manager();
+    let result = session.as_ref().expect("会话已附加").read_club();
     if result.is_err() {
         *session = None;
     }
