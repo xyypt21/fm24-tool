@@ -1,5 +1,7 @@
 //! 游戏内日期换算与年龄计算的测试。
 
+use time::Month;
+
 use super::*;
 
 #[test]
