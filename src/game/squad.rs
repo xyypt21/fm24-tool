@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow, bail};
 
 use super::memory::{read_bytes, read_pointer_vector, read_u8, read_u16, read_u64};
 use super::offsets::Offsets;
-use super::{POSITION_FIELDS, Player, sort_players};
+use super::{Player, sort_players};
 use crate::game_date::{GameDate, age_on};
 use crate::player::read_player_name;
 use crate::process::FmProcess;
@@ -100,8 +100,8 @@ fn read_player(
 /// 读取各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
 fn read_positions(fm: &FmProcess, addr: u64, offsets: &Offsets) -> Result<Vec<String>> {
     let mut positions = Vec::new();
-    for (index, &(_, label)) in POSITION_FIELDS.iter().enumerate() {
-        let familiarity = read_u8(fm, addr + offsets.position_offsets[index])?;
+    for (index, &(label, offset)) in offsets.positions.iter().enumerate() {
+        let familiarity = read_u8(fm, addr + offset)?;
         if familiarity >= 15 {
             positions.push((familiarity, index, label));
         }

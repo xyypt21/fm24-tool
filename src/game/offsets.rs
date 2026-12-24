@@ -6,8 +6,8 @@
 
 use anyhow::{Result, anyhow};
 
-use super::POSITION_FIELDS;
 use crate::fields::fm24::FM24;
+use crate::fields::{Category, Entity};
 
 /// fm.exe 模块相对偏移：指向人类主教练容器对象。
 const MANAGER_ROOT: u64 = 0x6365118;
@@ -33,7 +33,7 @@ const VIRTUAL_PLAYER_VTABLE: u64 = 0x5C7D028;
 const PLAYER_COACH_SHIFT: u64 = 0xF0;
 
 /// 本轮读取所需的全部偏移。
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub(crate) struct Offsets {
     /// fm.exe 模块相对偏移：指向人类主教练容器对象。
     pub(crate) manager_root: u64,
@@ -63,17 +63,24 @@ pub(crate) struct Offsets {
     pub(crate) ca_offset: u64,
     pub(crate) pa_offset: u64,
     pub(crate) dob_offset: u64,
-    /// 15 个位置熟悉度字段偏移，顺序与 `POSITION_FIELDS` 一致。
-    pub(crate) position_offsets: [u64; POSITION_FIELDS.len()],
+    /// 位置字段的显示缩写与熟悉度字节偏移，顺序取自 FM24 schema。
+    pub(crate) positions: Vec<(&'static str, u64)>,
 }
 
 impl Offsets {
     /// 汇总本轮读取所需偏移：补充常量与 FM24 静态 schema 字段偏移。
     pub(crate) fn new() -> Result<Self> {
-        let mut position_offsets = [0; POSITION_FIELDS.len()];
-        for (slot, (key, _)) in position_offsets.iter_mut().zip(POSITION_FIELDS) {
-            *slot = lookup_schema_offset(key)?;
-        }
+        let positions = FM24
+            .fields_for_category(Entity::Player, Category::Positions)
+            .into_iter()
+            .map(|field| {
+                let offset = field
+                    .offset
+                    .ok_or_else(|| anyhow!("{} 未映射", field.key))?
+                    .offset();
+                Ok((field.label, offset))
+            })
+            .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             manager_root: MANAGER_ROOT,
             manager_vec_begin: MANAGER_VEC_BEGIN,
@@ -93,7 +100,7 @@ impl Offsets {
             ca_offset: lookup_schema_offset("p_ca")?,
             pa_offset: lookup_schema_offset("p_pa")?,
             dob_offset: lookup_schema_offset("p_dob")?,
-            position_offsets,
+            positions,
         })
     }
 }
