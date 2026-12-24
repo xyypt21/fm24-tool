@@ -3,13 +3,12 @@
 use anyhow::{Result, anyhow, bail};
 
 use super::Club;
-use crate::fields::resolve_sub_ptr;
-use crate::game_version::GameVersion;
-use crate::process::FmProcess;
-
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets::Offsets;
 use super::squad;
+use crate::fields::resolve_sub_ptr;
+use crate::game_version::GameVersion;
+use crate::process::FmProcess;
 
 /// 与运行中的 FM24 建立的读取会话。
 pub(crate) struct Session {

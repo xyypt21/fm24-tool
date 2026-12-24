@@ -4,13 +4,12 @@ use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
 
+use super::memory::{read_bytes, read_pointer_vector, read_u8, read_u16, read_u64};
+use super::offsets::Offsets;
 use super::{POSITION_FIELDS, Player, sort_players};
 use crate::game_date::{GameDate, age_on};
 use crate::player::read_player_name;
 use crate::process::FmProcess;
-
-use super::memory::{read_bytes, read_pointer_vector, read_u8, read_u16, read_u64};
-use super::offsets::Offsets;
 
 /// 读取俱乐部自有球队及关联球队中的全部真实球员，跳过虚拟球员。
 pub(crate) fn read_players(fm: &FmProcess, club: u64, offsets: &Offsets) -> Result<Vec<Player>> {
