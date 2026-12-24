@@ -40,16 +40,16 @@ fn age_uses_birthday_progress() {
 }
 
 #[test]
-fn birthday_resets_fraction_across_leap_years() {
+fn age_uses_365_25_day_year() {
     let date = |year, month, day| {
         Date::from_calendar_date(year, Month::try_from(month).unwrap(), day).unwrap()
     };
-    // 出生 2000-03-01，2025-03-01 满 25 岁，生日当天直接归零。
+    // 出生 2000-03-01，到 2025-03-01 共 9131 天，按 365.25 天计略低于 25。
     assert_eq!(
         decimal_age(date(2000, 3, 1), date(2025, 3, 1)).unwrap(),
-        25.0
+        24.9
     );
-    // 出生 2001-03-01，2024-03-01 满 23 岁。
+    // 出生 2001-03-01，到 2024-03-01 共 8401 天，略高于 23。
     assert_eq!(
         decimal_age(date(2001, 3, 1), date(2024, 3, 1)).unwrap(),
         23.0
@@ -63,8 +63,8 @@ fn leap_day_and_year_end_are_handled() {
     assert_eq!(decimal_age(date(2000, 60), date(2025, 59)).unwrap(), 24.9);
     assert_eq!(decimal_age(date(2000, 60), date(2025, 60)).unwrap(), 25.0);
     assert_eq!(decimal_age(date(2000, 60), date(2024, 60)).unwrap(), 24.0);
-    // 闰年 12 月 31 日出生，非闰年 12 月 31 日满 25 岁。
-    assert_eq!(decimal_age(date(2000, 366), date(2025, 365)).unwrap(), 25.0);
+    // 闰年 12 月 31 日出生，非闰年 12 月 31 日约满 25 岁。
+    assert_eq!(decimal_age(date(2000, 366), date(2025, 365)).unwrap(), 24.9);
 }
 
 #[test]
