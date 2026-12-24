@@ -5,27 +5,27 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 
 use super::memory::{read_bytes, read_pointer_vector, read_u8, read_u16, read_u64};
-use super::offsets::Offsets;
+use super::offsets;
 use super::{Player, sort_players};
 use crate::game_date::{GameDate, age_on};
 use crate::player::read_player_name;
 use crate::process::FmProcess;
 
 /// 读取俱乐部自有球队及关联球队中的全部真实球员，跳过虚拟球员。
-pub(crate) fn read_players(fm: &FmProcess, club: u64, offsets: &Offsets) -> Result<Vec<Player>> {
+pub(crate) fn read_players(fm: &FmProcess, club: u64) -> Result<Vec<Player>> {
     let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
     let mut teams = read_pointer_vector(
         fm,
         club,
-        offsets.teams_begin,
-        offsets.teams_end,
+        offsets::TEAMS_BEGIN,
+        offsets::TEAMS_END,
         "俱乐部球队",
     )?;
     teams.extend(read_pointer_vector(
         fm,
         club,
-        offsets.linked_teams_begin,
-        offsets.linked_teams_end,
+        offsets::LINKED_TEAMS_BEGIN,
+        offsets::LINKED_TEAMS_END,
         "关联球队",
     )?);
     let mut seen = HashSet::new();
@@ -34,11 +34,11 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64, offsets: &Offsets) -> Resu
         for addr in read_pointer_vector(
             fm,
             team,
-            offsets.players_begin,
-            offsets.players_end,
+            offsets::PLAYERS_BEGIN,
+            offsets::PLAYERS_END,
             "球队球员",
         )? {
-            let Some(player) = read_player(fm, addr, today, offsets)? else {
+            let Some(player) = read_player(fm, addr, today)? else {
                 continue;
             };
             if !seen.insert(player.addr) {
@@ -56,18 +56,13 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64, offsets: &Offsets) -> Resu
 }
 
 /// 读取单个球员地址；虚拟球员返回 `None`，其他未知类别报错。
-fn read_player(
-    fm: &FmProcess,
-    addr: u64,
-    today: GameDate,
-    offsets: &Offsets,
-) -> Result<Option<Player>> {
+fn read_player(fm: &FmProcess, addr: u64, today: GameDate) -> Result<Option<Player>> {
     let vtable = read_u64(fm, addr)?;
-    let shift = if vtable == fm.gp_base + offsets.player_vtable {
+    let shift = if vtable == fm.gp_base + offsets::PLAYER_VTABLE {
         0
-    } else if vtable == fm.gp_base + offsets.player_coach_vtable {
-        offsets.player_coach_shift
-    } else if vtable == fm.gp_base + offsets.virtual_player_vtable {
+    } else if vtable == fm.gp_base + offsets::PLAYER_COACH_VTABLE {
+        offsets::PLAYER_COACH_SHIFT
+    } else if vtable == fm.gp_base + offsets::VIRTUAL_PLAYER_VTABLE {
         return Ok(None);
     } else {
         bail!("球员 0x{addr:X} 的类别未识别：vtable=0x{vtable:X}");
@@ -76,10 +71,10 @@ fn read_player(
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
     // 球员部分（CA/PA、位置）不后移，直接从对象开头读取。
-    let ca = read_u16(fm, addr + offsets.ca_offset)?;
-    let pa = read_u16(fm, addr + offsets.pa_offset)?;
-    let positions = read_positions(fm, addr, offsets)?;
-    let dob_start = offsets.dob_offset as usize;
+    let ca = read_u16(fm, addr + offsets::CA_OFFSET)?;
+    let pa = read_u16(fm, addr + offsets::PA_OFFSET)?;
+    let positions = read_positions(fm, addr)?;
+    let dob_start = offsets::DOB_OFFSET as usize;
     let dob = raw
         .get(dob_start..dob_start + 4)
         .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少生日"))?;
@@ -98,9 +93,9 @@ fn read_player(
 }
 
 /// 读取各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
-fn read_positions(fm: &FmProcess, addr: u64, offsets: &Offsets) -> Result<Vec<String>> {
+fn read_positions(fm: &FmProcess, addr: u64) -> Result<Vec<String>> {
     let mut positions = Vec::new();
-    for (index, &(label, offset)) in offsets.positions.iter().enumerate() {
+    for (index, &(label, offset)) in offsets::POSITIONS.iter().enumerate() {
         let familiarity = read_u8(fm, addr + offset)?;
         if familiarity >= 15 {
             positions.push((familiarity, index, label));
