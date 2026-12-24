@@ -52,6 +52,9 @@ pub(crate) const POSITIONS: [(&str, u64); 15] = [
     ("WBL", 0x0215),
     ("WBR", 0x0216),
 ];
+/// 球员能力值与位置熟悉度的连续读取区间（含起点，不含终点）。
+pub(crate) const PLAYER_ATTRIBUTES_BEGIN: u64 = CA_OFFSET;
+pub(crate) const PLAYER_ATTRIBUTES_END: u64 = POSITIONS[POSITIONS.len() - 1].1 + 1;
 
 #[cfg(test)]
 mod tests;

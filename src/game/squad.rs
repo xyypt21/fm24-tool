@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 use time::Date;
 
-use super::memory::{read_bytes, read_pointer_vector, read_u8, read_u16, read_u64};
+use super::memory::{read_bytes, read_pointer_vector, read_u64};
 use super::offsets;
 use super::{Player, sort_players};
 use crate::game_date::GameDate;
@@ -70,10 +70,16 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let raw = read_bytes(fm, addr + shift, fm.schemas().player_struct_size)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
-    // 球员部分（CA/PA、位置）不后移，直接从对象开头读取。
-    let ca = read_u16(fm, addr + offsets::CA_OFFSET)?;
-    let pa = read_u16(fm, addr + offsets::PA_OFFSET)?;
-    let positions = read_positions(fm, addr)?;
+    // 球员部分（CA/PA、位置）不后移，一次读取整个连续区间再解析。
+    let attribute_len =
+        (offsets::PLAYER_ATTRIBUTES_END - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
+    let attributes = read_bytes(fm, addr + offsets::PLAYER_ATTRIBUTES_BEGIN, attribute_len)?;
+    let attribute_at = |offset: u64| (offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
+    let ca_at = attribute_at(offsets::CA_OFFSET);
+    let ca = u16::from_le_bytes([attributes[ca_at], attributes[ca_at + 1]]);
+    let pa_at = attribute_at(offsets::PA_OFFSET);
+    let pa = u16::from_le_bytes([attributes[pa_at], attributes[pa_at + 1]]);
+    let positions = read_positions(&attributes);
     let dob_start = offsets::DOB_OFFSET as usize;
     let dob = raw
         .get(dob_start..dob_start + 4)
@@ -97,20 +103,20 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     }))
 }
 
-/// 读取各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
-fn read_positions(fm: &FmProcess, addr: u64) -> Result<Vec<String>> {
+/// 从连续区间解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
+fn read_positions(attributes: &[u8]) -> Vec<String> {
     let mut positions = Vec::new();
     for (index, &(label, offset)) in offsets::POSITIONS.iter().enumerate() {
-        let familiarity = read_u8(fm, addr + offset)?;
+        let familiarity = attributes[(offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize];
         if familiarity >= 15 {
             positions.push((familiarity, index, label));
         }
     }
     positions.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    Ok(positions
+    positions
         .into_iter()
         .map(|(_, _, label)| label.to_string())
-        .collect())
+        .collect()
 }
 
 /// 将游戏内日期（年内第几天）转换为日历日期；日期无效时报错。

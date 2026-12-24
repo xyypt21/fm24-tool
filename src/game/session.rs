@@ -5,11 +5,12 @@ use log::info;
 use time::Date;
 
 use super::Club;
+use super::growth::month_advanced;
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
 use crate::fields::resolve_sub_ptr;
-use crate::game_version::GameVersion;
+use crate::game_version::{GameBuild, GameVersion};
 use crate::process::FmProcess;
 
 /// 与运行中的 FM24 建立的读取会话。
@@ -23,9 +24,7 @@ impl Session {
     /// 附加到运行中的 FM24，校验游戏版本并记录当前游戏日期。
     pub(crate) fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
-        if fm.build.version() != GameVersion::Fm24 {
-            bail!("仅支持 FM24，当前为 {}", fm.build.version().display_name());
-        }
+        validate_build(fm.build)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let last_game_date = squad::calendar_date(today)?;
         Ok(Self { fm, last_game_date })
@@ -79,22 +78,19 @@ impl Session {
     }
 }
 
-/// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
-/// （含 12 月到次年 1 月），其他变化报错。
-fn month_advanced(previous: Date, current: Date) -> Result<bool> {
-    let months = (current.year() - previous.year()) * 12 + i32::from(current.month() as u8)
-        - i32::from(previous.month() as u8);
-    match months {
-        0 => Ok(false),
-        1 => Ok(true),
-        _ => bail!(
-            "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
-            previous.year(),
-            previous.month() as u8,
-            current.year(),
-            current.month() as u8
-        ),
+/// 仅接受上游已记录并校验过指纹的 FM24 Steam/Epic 构建。
+fn validate_build(build: GameBuild) -> Result<()> {
+    if build == GameBuild::FM24_STEAM || build == GameBuild::FM24_EPIC {
+        return Ok(());
     }
+    if build.version() != GameVersion::Fm24 {
+        bail!("仅支持 FM24，当前为 {}", build.display_name());
+    }
+    bail!(
+        "不支持的 FM24 构建：schema={}, fingerprint=0x{:016X}（仅支持 FM24_STEAM / FM24_EPIC）",
+        build.schema_name(),
+        build.fingerprint()
+    );
 }
 
 #[cfg(test)]
