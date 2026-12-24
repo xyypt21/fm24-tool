@@ -136,13 +136,12 @@ fn day_of_year(month: u8, day: u8, year: u16) -> u16 {
     let before: u16 = month_lengths(year)
         .into_iter()
         .take(usize::from(month) - 1)
-        .map(u16::from)
         .sum();
     before + u16::from(day)
 }
 
 fn month_lengths(year: u16) -> [u16; 12] {
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
     [
         31,
         if leap { 29 } else { 28 },
