@@ -38,11 +38,11 @@ fn age_uses_birthday_progress() {
 }
 
 #[test]
-fn age_uses_exact_calendar_year_length() {
+fn birthday_resets_fraction_across_leap_years() {
     let date = |year, month, day| {
         Date::from_calendar_date(year, Month::try_from(month).unwrap(), day).unwrap()
     };
-    // 出生 2000-03-01，2025-03-01 满 25 岁，不受闰年天数影响。
+    // 出生 2000-03-01，2025-03-01 满 25 岁，生日当天直接归零。
     assert_eq!(
         decimal_age(date(2000, 3, 1), date(2025, 3, 1)).unwrap(),
         25.0

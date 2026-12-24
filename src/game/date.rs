@@ -18,25 +18,18 @@ fn birthday_in_year(dob: Date, year: i32) -> Result<Date> {
         .map_err(|error| anyhow!("出生日期超出可计算范围：{error}"))
 }
 
-/// 计算保留一位小数的年龄：满岁数加上一岁区间内已过天数占该区间总天数的比例。
+/// 计算保留一位小数的年龄：整岁数加上相对今年生日已过天数除以 365.25。
 ///
-/// 一岁区间按实际日历天数计算（闰年为 366 天），2 月 29 日出生者在非闰年
-/// 按 3 月 1 日过生日。结果向下截断到一位小数，生日前不会提前进位成整岁。
+/// 2 月 29 日出生者在非闰年按 3 月 1 日过生日；生日前用负天数自然落在上一岁，
+/// 结果向下截断到一位小数，生日前不会提前进位成整岁。
 pub(crate) fn decimal_age(dob: Date, today: Date) -> Result<f64> {
     if dob > today {
         bail!("生日晚于游戏日期");
     }
-    let this_year = birthday_in_year(dob, today.year())?;
-    let (birthday, next_birthday) = if today >= this_year {
-        (this_year, birthday_in_year(dob, today.year() + 1)?)
-    } else {
-        (birthday_in_year(dob, today.year() - 1)?, this_year)
-    };
-    let years = birthday.year() - dob.year();
+    let birthday = birthday_in_year(dob, today.year())?;
+    let years = today.year() - dob.year();
     let elapsed = today.to_julian_day() - birthday.to_julian_day();
-    let interval = next_birthday.to_julian_day() - birthday.to_julian_day();
-
-    let age = years as f64 + elapsed as f64 / interval as f64;
+    let age = years as f64 + elapsed as f64 / 365.25;
     // 向下截断到一位小数，避免生日前被四舍五入成整岁。
     Ok((age * 10.0).floor() / 10.0)
 }
