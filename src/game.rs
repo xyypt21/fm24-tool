@@ -7,7 +7,6 @@ use serde::Serialize;
 
 pub(crate) use session::Session;
 
-mod date;
 mod memory;
 mod offsets;
 mod session;

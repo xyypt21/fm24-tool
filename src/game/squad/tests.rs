@@ -1,8 +1,9 @@
 //! 游戏内日期换算与年龄计算的测试。
 
-use time::Month;
+use time::{Date, Month};
 
-use super::*;
+use super::{calendar_date, decimal_age};
+use crate::game_date::GameDate;
 
 #[test]
 fn calendar_date_decodes_day_of_year() {
