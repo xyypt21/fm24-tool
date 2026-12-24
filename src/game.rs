@@ -3,15 +3,15 @@
 //! 上游 fm-editor 源码通过 git submodule `upstream/fm-editor` 提供，
 //! 这里用 `#[path]` 原样引入，不修改上游文件。
 
+use serde::Serialize;
+
+pub(crate) use session::Session;
+
 mod memory;
 mod offsets;
 mod session;
 mod squad;
 mod upstream;
-
-pub(crate) use session::Session;
-
-use serde::Serialize;
 
 /// 上游 schema 中的 15 个位置字段及显示缩写，顺序固定用于同熟悉度排序。
 pub(crate) const POSITION_FIELDS: [(&str, &str); 15] = [
