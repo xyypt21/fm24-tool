@@ -15,14 +15,20 @@
 - **自动提交**：验证通过后自动提交并推送到当前分支，提交信息简洁说明改动。
 - **忽略产物**：不要提交 `target/` 或临时文件。
 
+## Rust 官方标准
+
+- **风格指南**：遵循 Rust Style Guide（https://doc.rust-lang.org/style-guide/）与 rustfmt 默认风格，不手工调整工具已处理的空白与换行。
+- **API 规范**：遵循 Rust API Guidelines（https://rust-lang.github.io/api-guidelines/）的命名、文档、错误处理与可预测性建议。
+- **Lint 规则**：遵循 Clippy 默认 lint（https://rust-lang.github.io/rust-clippy/master/），警告应修复而不是忽略。
+- **文档与示例**：文档注释中的代码示例应可运行或明确标注为示意，关键行为有测试覆盖。
+
 ## 编码规范
 
 - **命名风格**：类型和 trait 用 `CamelCase`，函数、变量和模块用 `snake_case`，常量用 `SCREAMING_SNAKE_CASE`，缩写按完整单词处理。
 - **函数命名**：使用动词或“动词 + 名词”（如 `refresh`、`read_save_mark`、`raise_players_ca`）；判断/查询可用 `is`、`has`、`can` 等前缀；避免纯名词短语。`new`、trait 实现、`main` 及测试函数除外。
 - **错误处理**：可失败函数返回 `anyhow::Result`，用 `?` 传递并补充必要上下文；正常流程中不用 `unwrap`/`expect` 处理外部数据。
-- **文档注释**：模块和 `pub(crate)` 项用 `///` 说明用途与关键约束，实现细节和原因用 `//`；文档注释中的代码示例应可运行或明确标注为示意。
+- **文档注释**：模块和 `pub(crate)` 项用 `///` 说明用途与关键约束，实现细节和原因用 `//`。
 - **导入顺序**：按标准库、外部 crate、本项目模块分组，组间空一行，同类导入合并。
-- **格式风格**：遵循 rustfmt 默认风格，不手工调整工具已处理的空白与换行。
 - **保持简单**：优先使用标准库和已有依赖，不为假设需求引入多余抽象或依赖。
 
 ## 测试要求
