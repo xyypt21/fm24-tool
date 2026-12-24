@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
 
-use crate::core::{POSITION_FIELDS, Player, sort_players};
+use super::{POSITION_FIELDS, Player, sort_players};
 use crate::game_date::{GameDate, age_on};
 use crate::player::read_player_name;
 use crate::process::FmProcess;

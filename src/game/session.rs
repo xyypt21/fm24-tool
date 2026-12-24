@@ -2,7 +2,7 @@
 
 use anyhow::{Result, anyhow, bail};
 
-use crate::core::Club;
+use super::Club;
 use crate::fields::resolve_sub_ptr;
 use crate::game_version::GameVersion;
 use crate::process::FmProcess;

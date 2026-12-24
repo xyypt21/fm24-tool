@@ -1,6 +1,5 @@
 //! FM24 工具程序入口。
 
-mod core;
 mod game;
 mod tool;
 

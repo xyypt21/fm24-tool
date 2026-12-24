@@ -6,7 +6,7 @@
 
 use anyhow::{Result, anyhow};
 
-use crate::core::POSITION_FIELDS;
+use super::POSITION_FIELDS;
 use crate::fields::fm24::FM24;
 
 /// fm.exe 模块相对偏移：指向人类主教练容器对象。
