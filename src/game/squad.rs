@@ -13,9 +13,7 @@ use crate::player::read_player_name;
 use crate::process::FmProcess;
 
 /// 读取俱乐部自有球队及关联球队中的全部真实球员，跳过虚拟球员。
-pub(crate) fn read_players(fm: &FmProcess, club: u64) -> Result<Vec<Player>> {
-    let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
-    let today = calendar_date(today)?;
+pub(crate) fn read_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec<Player>> {
     let mut teams = read_pointer_vector(
         fm,
         club,
@@ -116,9 +114,27 @@ fn read_positions(fm: &FmProcess, addr: u64) -> Result<Vec<String>> {
 }
 
 /// 将游戏内日期（年内第几天）转换为日历日期；日期无效时报错。
-fn calendar_date(date: GameDate) -> Result<Date> {
+pub(crate) fn calendar_date(date: GameDate) -> Result<Date> {
     Date::from_ordinal_date(i32::from(date.year), date.day)
         .map_err(|error| anyhow!("日期无效（{} 年第 {} 天）：{error}", date.year, date.day))
+}
+
+/// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
+/// （含 12 月到次年 1 月），其他变化报错。
+pub(crate) fn month_advanced(previous: Date, current: Date) -> Result<bool> {
+    let months = (current.year() - previous.year()) * 12 + i32::from(current.month() as u8)
+        - i32::from(previous.month() as u8);
+    match months {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => bail!(
+            "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
+            previous.year(),
+            previous.month() as u8,
+            current.year(),
+            current.month() as u8
+        ),
+    }
 }
 
 /// 计算保留一位小数的年龄：出生至今的天数除以 365.25，向下截断到一位小数。

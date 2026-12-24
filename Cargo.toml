@@ -3,7 +3,7 @@ name = "fm24-tool"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-description = "Read controlled FM24 club and players, and raise player CA when the game month advances"
+description = "Read controlled FM24 club and players, and detect game month advances"
 
 [dependencies]
 anyhow = "1"

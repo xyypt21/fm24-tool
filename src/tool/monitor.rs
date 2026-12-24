@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use anyhow::Result;
 use arc_swap::ArcSwap;
-use log::info;
 use serde::Serialize;
 
 use crate::game::{Club, Player, Session};
@@ -36,9 +35,8 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
     let shared = Arc::clone(&state);
     thread::spawn(move || {
         let mut session = None;
-        let mut last_save = None;
         loop {
-            let snapshot = match read_with_session(&mut session, &mut last_save) {
+            let snapshot = match read_with_session(&mut session) {
                 Ok(club) => SnapshotState::Ready {
                     club_name: club.name,
                     players: club.players,
@@ -55,36 +53,13 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
 }
 
 /// 通过会话读取最新状态；未附加或读取失败时清空会话，下次刷新重新附加。
-/// 读档次数保存在会话之外，重新附加后仍能发现读档变化。
-fn read_with_session(session: &mut Option<Session>, last_save: &mut Option<u64>) -> Result<Club> {
+fn read_with_session(session: &mut Option<Session>) -> Result<Club> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
-    let result = read_club_and_check_save(session.as_ref().expect("会话已附加"), last_save);
+    let result = session.as_mut().expect("会话已附加").read_club();
     if result.is_err() {
         *session = None;
     }
     result
 }
-
-/// 读取俱乐部并比较读档次数；首次读取只记录基准，变化时输出日志。
-fn read_club_and_check_save(session: &Session, last_save: &mut Option<u64>) -> Result<Club> {
-    let club = session.read_club()?;
-    let save = session.save_mark()?;
-    if let Some((previous, current)) = observe_save(last_save, save) {
-        info!("检测到读档：读档次数 {previous} -> {current}");
-    }
-    Ok(club)
-}
-
-/// 更新读档次数基准；首次记录或次数未变返回 `None`，变化时返回前后值。
-fn observe_save(last_save: &mut Option<u64>, save: u64) -> Option<(u64, u64)> {
-    let previous = last_save.replace(save);
-    match previous {
-        Some(previous) if previous != save => Some((previous, save)),
-        _ => None,
-    }
-}
-
-#[cfg(test)]
-mod tests;

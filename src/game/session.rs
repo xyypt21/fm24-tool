@@ -1,9 +1,11 @@
 //! 游戏会话及人类主教练所控俱乐部的读取。
 
 use anyhow::{Result, anyhow, bail};
+use log::info;
+use time::Date;
 
 use super::Club;
-use super::memory::{read_pointer_vector, read_save_mark, read_u64};
+use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
 use crate::fields::resolve_sub_ptr;
@@ -13,23 +15,27 @@ use crate::process::FmProcess;
 /// 与运行中的 FM24 建立的读取会话。
 pub(crate) struct Session {
     fm: FmProcess,
+    /// 上次观察到的游戏日期，用于检测月份推进。
+    last_game_date: Date,
 }
 
 impl Session {
-    /// 附加到运行中的 FM24 并校验游戏版本。
+    /// 附加到运行中的 FM24，校验游戏版本并记录当前游戏日期。
     pub(crate) fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
             bail!("仅支持 FM24，当前为 {}", fm.build.version().display_name());
         }
-        Ok(Self { fm })
+        let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
+        let last_game_date = squad::calendar_date(today)?;
+        Ok(Self { fm, last_game_date })
     }
 
-    /// 复用已附加的进程读取人类主教练所控俱乐部及球员。
+    /// 复用已附加的进程读取人类主教练所控俱乐部及球员，并在月份推进时输出日志。
     ///
     /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
-    pub(crate) fn read_club(&self) -> Result<Club> {
+    pub(crate) fn read_club(&mut self) -> Result<Club> {
         let fm = &self.fm;
         let root = fm.gp_base + offsets::MANAGER_ROOT;
         let container = read_u64(fm, root)?;
@@ -56,12 +62,19 @@ impl Session {
             .ok_or_else(|| anyhow!("无法解析人类主教练的 club"))?;
         let name_ptr = read_u64(fm, club + offsets::CLUB_NAME_OFFSET)?;
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
-        let players = squad::read_players(fm, club)?;
+        let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
+        let game_date = squad::calendar_date(today)?;
+        let players = squad::read_players(fm, club, game_date)?;
+        if squad::month_advanced(self.last_game_date, game_date)? {
+            info!(
+                "月份推进：{:04}-{:02} -> {:04}-{:02}",
+                self.last_game_date.year(),
+                self.last_game_date.month() as u8,
+                game_date.year(),
+                game_date.month() as u8
+            );
+        }
+        self.last_game_date = game_date;
         Ok(Club { name, players })
-    }
-
-    /// 读取当前读档次数，用于跨会话检测读档。
-    pub(crate) fn save_mark(&self) -> Result<u64> {
-        read_save_mark(&self.fm)
     }
 }
