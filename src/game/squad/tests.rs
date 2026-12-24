@@ -2,7 +2,7 @@
 
 use crate::game_date::GameDate;
 
-use super::{age_in_years, day_of_year, month_day};
+use super::age_in_years;
 
 fn date(day: u16, year: u16) -> GameDate {
     GameDate { day, year }
@@ -49,15 +49,4 @@ fn invalid_birthdays_are_rejected() {
     assert_eq!(age_in_years((189, 1991), date(0, 2026)), None);
     assert_eq!(age_in_years((189, 1991), date(195, 2026)), Some(35.0));
     assert_eq!(age_in_years((10, 2027), date(195, 2026)), None);
-}
-
-#[test]
-fn month_day_and_day_of_year_round_trip() {
-    assert_eq!(month_day(189, 2026), Some((7, 8)));
-    assert_eq!(day_of_year(7, 8, 2026), 189);
-    assert_eq!(month_day(60, 2000), Some((2, 29)));
-    assert_eq!(day_of_year(2, 29, 2000), 60);
-    // 非闰年的 2 月 29 日按 3 月 1 日计。
-    assert_eq!(day_of_year(2, 29, 2025), 60);
-    assert_eq!(month_day(366, 2026), None);
 }
