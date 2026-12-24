@@ -10,9 +10,9 @@
 4. **`src/tool/web.rs`**：本地 HTTP 服务。监听 `127.0.0.1:8080`，启动后自动用系统默认浏览器打开主页；提供主页、`/pico.min.css` 样式表和 `GET /api/snapshot` 接口。
 5. **`assets/index.html`**：网页前端。使用 Pico CSS，每 10 秒请求 `/api/snapshot`，展示所控俱乐部名称、球员表格、连接状态或错误信息。
 6. **`src/game.rs`**：游戏模块入口与领域模型。声明 memory、offsets、session、squad、upstream 子模块并公开 `Session`；定义 `Club`（全名 `name`、全部球员 `players`）、`Player` 与排序函数 `sort_players`；同时重导出只读上游模块。
-7. **`src/game/session.rs`**：进程会话与俱乐部读取流程。`Session::attach` 只附加一次运行中的 `fm.exe` 并校验 FM24 版本，后续每次刷新复用同一个 `FmProcess` 读取；读取失败时由监控线程清空会话，下次刷新再重新附加。`Session::read_club` 复用会话中的进程，沿主教练根指针和指针数组定位人类主教练，再经上游 `resolve_sub_ptr` 解析所属俱乐部，读取 `c_full_name` 并交给 `squad` 读取球员，最后返回 `Club`。
+7. **`src/game/session.rs`**：进程会话与俱乐部读取流程。`Session::attach` 只附加一次运行中的 `fm.exe` 并校验 FM24 版本、记录当前读档次数，后续每次刷新复用同一个 `FmProcess` 读取；读取失败时由监控线程清空会话，下次刷新再重新附加。`Session::read_club` 复用会话中的进程，沿主教练根指针和指针数组定位人类主教练，再经上游 `resolve_sub_ptr` 解析所属俱乐部，读取 `c_full_name` 并交给 `squad` 读取球员；读档次数变化时输出日志并更新记录，最后返回 `Club`。
 8. **`src/game/squad.rs`**：球员读取与日期计算。从俱乐部自有球队和关联球队的球员指针数组读取全部球员，按 vtable 识别普通球员、球员兼职员与虚拟球员（跳过虚拟球员），读取姓名、位置、CA、PA；`calendar_date` 将游戏内年内第几天换算为公历日期，`decimal_age` 用出生至今天数除以 365.25 并向下截断到一位小数得到年龄；最后按 CA、PA 降序及姓名排序。
 9. **`src/game/memory.rs`**：内存读取基础函数。提供 `read_bytes`、`read_u8`、`read_u16`、`read_u64` 和指针数组读取 `read_pointer_vector`。
-10. **`src/game/offsets.rs`**：全部偏移常量。模块级常量汇总主教练、俱乐部名字段、俱乐部球队、关联球队、球队球员、球员 vtable、球员字段与位置字段偏移；其中 schema 字段值与位置字段表由 `tests.rs` 校验与上游 FM24 布局一致，未覆盖或与实机不一致的偏移放在这里。
+10. **`src/game/offsets.rs`**：全部偏移常量。模块级常量汇总主教练、俱乐部名字段、俱乐部球队、关联球队、球队球员、球员 vtable、球员字段、位置字段与读档检测偏移；其中 schema 字段值与位置字段表由 `tests.rs` 校验与上游 FM24 布局一致，未覆盖或与实机不一致的偏移放在这里。
 11. **`src/game/upstream.rs`**：用 `#[path]` 原样引入 `upstream/fm-editor` 所需模块，不修改上游内容，并在 rustdoc 中隐藏。
 12. **`upstream/fm-editor/`**：只读上游代码，仅在核对进程附加、schema 偏移、子记录解析或名称读取实现时查看。

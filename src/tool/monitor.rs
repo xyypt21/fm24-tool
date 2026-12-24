@@ -57,7 +57,7 @@ fn read_with_session(session: &mut Option<Session>) -> Result<Club> {
     if session.is_none() {
         *session = Some(Session::attach()?);
     }
-    let result = session.as_ref().expect("会话已附加").read_club();
+    let result = session.as_mut().expect("会话已附加").read_club();
     if result.is_err() {
         *session = None;
     }

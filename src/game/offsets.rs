@@ -30,6 +30,10 @@ pub(crate) const PLAYER_COACH_VTABLE: u64 = 0x5C7E798;
 pub(crate) const VIRTUAL_PLAYER_VTABLE: u64 = 0x5C7D028;
 /// 球员兼职员人员信息块相对普通球员的后移量；球员部分（CA/PA 等）不后移。
 pub(crate) const PLAYER_COACH_SHIFT: u64 = 0xF0;
+/// fm.exe 内指向存档对象的静态指针偏移。
+pub(crate) const SAVEGAME_OBJECT_RVA: u64 = 0x63659C0;
+/// 存档对象内读档次数的偏移，每次读档加 1。
+pub(crate) const SAVEGAME_LOADS_OFF: u64 = 0xA0;
 /// 球员能力值与生日字段偏移。
 pub(crate) const CA_OFFSET: u64 = 0x0200;
 pub(crate) const PA_OFFSET: u64 = 0x0202;
