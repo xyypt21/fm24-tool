@@ -1,6 +1,6 @@
 //! FM24 工具程序入口。
 
-use anyhow::Result;
+use log::error;
 
 // 上游源码内部使用 `crate::fields` 等路径，这里把游戏模块重导出的上游模块暴露到 crate 根。
 // 这些模块来自只读上游，生成的 rustdoc 中不展示。
@@ -13,6 +13,10 @@ pub(crate) use game::{
 mod game;
 mod tool;
 
-fn main() -> Result<()> {
-    tool::run()
+fn main() {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    if let Err(error) = tool::run() {
+        error!("{error:#}");
+        std::process::exit(1);
+    }
 }

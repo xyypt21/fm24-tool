@@ -1,6 +1,7 @@
 //! 游戏会话及人类主教练所控俱乐部的读取。
 
 use anyhow::{Result, anyhow, bail};
+use log::info;
 
 use super::Club;
 use super::memory::{read_pointer_vector, read_save_mark, read_u64};
@@ -62,7 +63,7 @@ impl Session {
         let players = squad::read_players(fm, club)?;
         let save = read_save_mark(&self.fm)?;
         if save != self.last_save {
-            println!("检测到读档：读档次数 {} -> {save}", self.last_save);
+            info!("检测到读档：读档次数 {} -> {save}", self.last_save);
             self.last_save = save;
         }
         Ok(Club { name, players })

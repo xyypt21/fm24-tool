@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
 use arc_swap::ArcSwap;
+use log::{info, warn};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 use super::monitor::SnapshotState;
@@ -18,7 +19,7 @@ const PICO_CSS: &str = include_str!("../../assets/pico.min.css");
 pub(crate) fn serve(state: Arc<ArcSwap<SnapshotState>>) -> Result<()> {
     let server =
         Server::http("127.0.0.1:8080").map_err(|error| anyhow!("无法启动本地网页服务：{error}"))?;
-    println!("网页界面：http://127.0.0.1:8080");
+    info!("网页界面：http://127.0.0.1:8080");
     open_browser("http://127.0.0.1:8080");
     for request in server.incoming_requests() {
         handle(request, &state);
@@ -29,7 +30,7 @@ pub(crate) fn serve(state: Arc<ArcSwap<SnapshotState>>) -> Result<()> {
 /// 用 Windows 默认浏览器打开指定地址；失败时只提示，不影响服务运行。
 fn open_browser(url: &str) {
     if let Err(error) = Command::new("cmd").args(["/C", "start", "", url]).spawn() {
-        eprintln!("无法自动打开浏览器：{error}");
+        warn!("无法自动打开浏览器：{error}");
     }
 }
 
@@ -54,7 +55,7 @@ fn handle(request: Request, state: &Arc<ArcSwap<SnapshotState>>) {
         respond(request, 404, "Not Found", "text/plain; charset=utf-8")
     };
     if let Err(error) = result {
-        eprintln!("请求处理失败：{error:#}");
+        warn!("请求处理失败：{error:#}");
     }
 }
 
