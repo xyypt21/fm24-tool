@@ -57,10 +57,6 @@ impl Session {
         let name_ptr = read_u64(fm, club + offsets::CLUB_NAME_OFFSET)?;
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
         let players = squad::read_players(fm, club)?;
-        Ok(Club {
-            addr: club,
-            name,
-            players,
-        })
+        Ok(Club { name, players })
     }
 }
