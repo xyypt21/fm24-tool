@@ -32,7 +32,8 @@ pub(crate) struct Player {
     pub(crate) positions: Vec<String>,
     pub(crate) ca: u16,
     pub(crate) pa: u16,
-    pub(crate) age: u8,
+    /// 年龄（岁），保留一位小数。
+    pub(crate) age: f32,
 }
 
 /// 按 CA 降序、PA 降序、姓名升序排序。

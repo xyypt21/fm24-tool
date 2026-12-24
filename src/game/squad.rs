@@ -80,8 +80,8 @@ fn read_player(fm: &FmProcess, addr: u64, today: GameDate) -> Result<Option<Play
         .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少生日"))?;
     let dob_day = u16::from_le_bytes([dob[0], dob[1]]) & 0x1FF;
     let dob_year = u16::from_le_bytes([dob[2], dob[3]]);
-    let age =
-        age_on((dob_day, dob_year), today).ok_or_else(|| anyhow!("球员 0x{addr:X} 生日无效"))?;
+    let age = age_in_years((dob_day, dob_year), today)
+        .ok_or_else(|| anyhow!("球员 0x{addr:X} 生日无效"))?;
     Ok(Some(Player {
         addr,
         name,
@@ -90,6 +90,79 @@ fn read_player(fm: &FmProcess, addr: u64, today: GameDate) -> Result<Option<Play
         pa,
         age,
     }))
+}
+
+/// 计算保留一位小数的年龄：整岁加当前生日年内已过时间占比，向下取到一位小数。
+fn age_in_years(dob: (u16, u16), today: GameDate) -> Option<f32> {
+    let completed = age_on(dob, today)?;
+    let (month, day) = month_day(dob.0, dob.1)?;
+    let today_ordinal = today.day & 0x1FF;
+    let birthday_this_year = day_of_year(month, day, today.year);
+    let last_year = if today_ordinal >= birthday_this_year {
+        today.year
+    } else {
+        today.year.checked_sub(1)?
+    };
+    let next_year = last_year.checked_add(1)?;
+    let last = day_number(last_year, day_of_year(month, day, last_year));
+    let next = day_number(next_year, day_of_year(month, day, next_year));
+    let current = day_number(today.year, today_ordinal);
+    let elapsed = current - last;
+    let total = next - last;
+    if elapsed < 0 || total <= 0 {
+        return None;
+    }
+    let tenths = (elapsed * 10 / total) as u16;
+    Some((u16::from(completed) * 10 + tenths) as f32 / 10.0)
+}
+
+/// 将一年中的第几天（1 起）拆成公历月日。
+fn month_day(day: u16, year: u16) -> Option<(u8, u8)> {
+    let mut remaining = day & 0x1FF;
+    if remaining == 0 {
+        return None;
+    }
+    for (index, length) in month_lengths(year).into_iter().enumerate() {
+        if remaining <= length {
+            return Some((index as u8 + 1, remaining as u8));
+        }
+        remaining -= length;
+    }
+    None
+}
+
+/// 将公历月日转成一年中的第几天（1 起）；非闰年 2 月 29 日按 3 月 1 日计。
+fn day_of_year(month: u8, day: u8, year: u16) -> u16 {
+    let before: u16 = month_lengths(year)
+        .into_iter()
+        .take(usize::from(month) - 1)
+        .map(u16::from)
+        .sum();
+    before + u16::from(day)
+}
+
+fn month_lengths(year: u16) -> [u16; 12] {
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ]
+}
+
+/// 公历日期的绝对日序，用于跨年计算天数差。
+fn day_number(year: u16, ordinal: u16) -> i64 {
+    let previous = i64::from(year) - 1;
+    365 * previous + previous / 4 - previous / 100 + previous / 400 + i64::from(ordinal) - 1
 }
 
 /// 读取各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
@@ -107,3 +180,6 @@ fn read_positions(fm: &FmProcess, addr: u64) -> Result<Vec<String>> {
         .map(|(_, _, label)| label.to_string())
         .collect())
 }
+
+#[cfg(test)]
+mod tests;
