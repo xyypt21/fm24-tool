@@ -3,18 +3,20 @@
 use std::collections::HashSet;
 
 use anyhow::{Result, anyhow, bail};
-use time::{Date, Month};
+use time::Date;
 
+use super::date::{calendar_date, decimal_age};
 use super::memory::{read_bytes, read_pointer_vector, read_u8, read_u16, read_u64};
 use super::offsets;
 use super::{Player, sort_players};
-use crate::game_date::{GameDate, age_on};
+use crate::game_date::GameDate;
 use crate::player::read_player_name;
 use crate::process::FmProcess;
 
 /// 读取俱乐部自有球队及关联球队中的全部真实球员，跳过虚拟球员。
 pub(crate) fn read_players(fm: &FmProcess, club: u64) -> Result<Vec<Player>> {
     let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
+    let today = calendar_date(today)?;
     let mut teams = read_pointer_vector(
         fm,
         club,
@@ -57,7 +59,7 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64) -> Result<Vec<Player>> {
 }
 
 /// 读取单个球员地址；虚拟球员返回 `None`，其他未知类别报错。
-fn read_player(fm: &FmProcess, addr: u64, today: GameDate) -> Result<Option<Player>> {
+fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>> {
     let vtable = read_u64(fm, addr)?;
     let shift = if vtable == fm.gp_base + offsets::PLAYER_VTABLE {
         0
@@ -81,8 +83,13 @@ fn read_player(fm: &FmProcess, addr: u64, today: GameDate) -> Result<Option<Play
         .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少生日"))?;
     let dob_day = u16::from_le_bytes([dob[0], dob[1]]) & 0x1FF;
     let dob_year = u16::from_le_bytes([dob[2], dob[3]]);
-    let age = age_in_years((dob_day, dob_year), today)
-        .ok_or_else(|| anyhow!("球员 0x{addr:X} 生日无效"))?;
+    let dob = calendar_date(GameDate {
+        day: dob_day,
+        year: dob_year,
+    })
+    .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
+    let age = decimal_age(dob, today)
+        .map_err(|error| anyhow!("球员 0x{addr:X} 年龄计算失败：{error}"))?;
     Ok(Some(Player {
         addr,
         name,
@@ -91,40 +98,6 @@ fn read_player(fm: &FmProcess, addr: u64, today: GameDate) -> Result<Option<Play
         pa,
         age,
     }))
-}
-
-/// 计算保留一位小数的年龄：整岁加当前生日年内已过时间占比，向下取到一位小数。
-fn age_in_years(dob: (u16, u16), today: GameDate) -> Option<f32> {
-    let completed = age_on(dob, today)?;
-    let today = Date::from_ordinal_date(i32::from(today.year), today.day & 0x1FF).ok()?;
-    let birth = Date::from_ordinal_date(i32::from(dob.1), dob.0 & 0x1FF).ok()?;
-    let (month, day) = (birth.month(), birth.day());
-    let birthday_this_year = birthday_in(today.year(), month, day)?;
-    let last_year = if today >= birthday_this_year {
-        today.year()
-    } else {
-        today.year() - 1
-    };
-    let last = birthday_in(last_year, month, day)?;
-    let next = birthday_in(last_year + 1, month, day)?;
-    let elapsed = (today - last).whole_days();
-    let total = (next - last).whole_days();
-    if elapsed < 0 || total <= 0 {
-        return None;
-    }
-    let tenths = (elapsed * 10 / total) as u16;
-    Some((u16::from(completed) * 10 + tenths) as f32 / 10.0)
-}
-
-/// 返回指定年份的生日；非闰年 2 月 29 日按 3 月 1 日计。
-fn birthday_in(year: i32, month: Month, day: u8) -> Option<Date> {
-    if let Ok(date) = Date::from_calendar_date(year, month, day) {
-        return Some(date);
-    }
-    if month == Month::February && day == 29 {
-        return Date::from_calendar_date(year, Month::March, 1).ok();
-    }
-    None
 }
 
 /// 读取各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
@@ -142,6 +115,3 @@ fn read_positions(fm: &FmProcess, addr: u64) -> Result<Vec<String>> {
         .map(|(_, _, label)| label.to_string())
         .collect())
 }
-
-#[cfg(test)]
-mod tests;

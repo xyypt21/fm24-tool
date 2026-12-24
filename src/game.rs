@@ -7,6 +7,7 @@ use serde::Serialize;
 
 pub(crate) use session::Session;
 
+mod date;
 mod memory;
 mod offsets;
 mod session;
@@ -33,7 +34,7 @@ pub(crate) struct Player {
     pub(crate) ca: u16,
     pub(crate) pa: u16,
     /// 年龄（岁），保留一位小数。
-    pub(crate) age: f32,
+    pub(crate) age: f64,
 }
 
 /// 按 CA 降序、PA 降序、姓名升序排序。
