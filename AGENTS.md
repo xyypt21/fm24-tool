@@ -13,12 +13,12 @@
 - **禁止 release**：本地只用 debug 构建。
 - **自动提交**：验证通过后提交并推送到当前分支，不提交 `target/` 或临时文件。
 
-## 编码规范
+## 编码标准
 
-- **命名**：类型 `CamelCase`、函数/变量/模块 `snake_case`、常量 `SCREAMING_SNAKE_CASE`；函数名用动词结构，判断可用 `is`/`has`/`can`。
+- **遵循官方**：遵循 Rust Style Guide、rustfmt 默认风格与 Clippy 默认 lint，警告应修复而非忽略。
 - **错误处理**：可失败函数返回 `anyhow::Result`，用 `?` 传递并补充上下文，外部数据不用 `unwrap`/`expect`。
-- **文档与格式**：模块和 `pub(crate)` 项写 `///`；遵循 Rust Style Guide、API Guidelines、Clippy 和 rustfmt 默认风格。
-- **保持简单**：优先标准库和已有依赖，导入按标准库、外部 crate、本项目模块分组。
+- **文档注释**：模块和 `pub(crate)` 项写 `///`，实现细节和原因写 `//`。
+- **保持简单**：优先使用标准库和已有依赖，不做多余抽象。
 
 ## 测试要求
 
