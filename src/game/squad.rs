@@ -119,24 +119,6 @@ pub(crate) fn calendar_date(date: GameDate) -> Result<Date> {
         .map_err(|error| anyhow!("日期无效（{} 年第 {} 天）：{error}", date.year, date.day))
 }
 
-/// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
-/// （含 12 月到次年 1 月），其他变化报错。
-pub(crate) fn month_advanced(previous: Date, current: Date) -> Result<bool> {
-    let months = (current.year() - previous.year()) * 12 + i32::from(current.month() as u8)
-        - i32::from(previous.month() as u8);
-    match months {
-        0 => Ok(false),
-        1 => Ok(true),
-        _ => bail!(
-            "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
-            previous.year(),
-            previous.month() as u8,
-            current.year(),
-            current.month() as u8
-        ),
-    }
-}
-
 /// 计算保留一位小数的年龄：出生至今的天数除以 365.25，向下截断到一位小数。
 fn decimal_age(dob: Date, today: Date) -> Result<f64> {
     if dob > today {

@@ -2,7 +2,7 @@
 
 use time::{Date, Month};
 
-use super::{calendar_date, decimal_age, month_advanced};
+use super::{calendar_date, decimal_age};
 use crate::game_date::GameDate;
 
 #[test]
@@ -27,30 +27,6 @@ fn calendar_date_decodes_day_of_year() {
         .is_err()
     );
     assert!(calendar_date(GameDate { day: 0, year: 2026 }).is_err());
-}
-
-#[test]
-fn month_change_allows_only_next_month() {
-    let date = |year, month, day| {
-        Date::from_calendar_date(year, Month::try_from(month).unwrap(), day).unwrap()
-    };
-    assert_eq!(
-        month_advanced(date(2026, 1, 1), date(2026, 1, 31)).unwrap(),
-        false
-    );
-    assert_eq!(
-        month_advanced(date(2026, 1, 31), date(2026, 2, 1)).unwrap(),
-        true
-    );
-    assert_eq!(
-        month_advanced(date(2026, 12, 31), date(2027, 1, 1)).unwrap(),
-        true
-    );
-    assert!(month_advanced(date(2026, 1, 1), date(2026, 3, 1)).is_err());
-    assert!(month_advanced(date(2026, 12, 1), date(2026, 1, 1)).is_err());
-    assert!(month_advanced(date(2026, 12, 1), date(2028, 1, 1)).is_err());
-    assert!(month_advanced(date(2027, 1, 1), date(2026, 1, 1)).is_err());
-    assert!(month_advanced(date(2026, 5, 1), date(2027, 6, 1)).is_err());
 }
 
 #[test]

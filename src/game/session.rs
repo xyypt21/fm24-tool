@@ -65,7 +65,7 @@ impl Session {
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
         let players = squad::read_players(fm, club, game_date)?;
-        if squad::month_advanced(self.last_game_date, game_date)? {
+        if month_advanced(self.last_game_date, game_date)? {
             info!(
                 "月份推进：{:04}-{:02} -> {:04}-{:02}",
                 self.last_game_date.year(),
@@ -78,3 +78,24 @@ impl Session {
         Ok(Club { name, players })
     }
 }
+
+/// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
+/// （含 12 月到次年 1 月），其他变化报错。
+fn month_advanced(previous: Date, current: Date) -> Result<bool> {
+    let months = (current.year() - previous.year()) * 12 + i32::from(current.month() as u8)
+        - i32::from(previous.month() as u8);
+    match months {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => bail!(
+            "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
+            previous.year(),
+            previous.month() as u8,
+            current.year(),
+            current.month() as u8
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests;
