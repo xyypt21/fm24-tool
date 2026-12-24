@@ -2,32 +2,14 @@
 
 项目说明、文件结构与阅读顺序见 `README.md`。
 
-## 验证与提交
-
 - **修改后验证**：debug 构建、测试和 rustdoc 全部通过且无警告。
 - **禁止 release**：本地只用 debug 构建。
 - **自动提交**：验证通过后提交并推送到当前分支，不提交 `target/` 或临时文件。
-
-## 编码标准
-
-- **遵循官方**：遵循 Rust Style Guide、rustfmt 默认风格与 Clippy 默认 lint，警告应修复而非忽略。
-- **错误处理**：可失败函数返回 `anyhow::Result`，用 `?` 传递并补充上下文，外部数据不用 `unwrap`/`expect`。
-- **文档注释**：模块和 `pub(crate)` 项写 `///`，实现细节和原因写 `//`。
-- **保持简单**：优先使用标准库和已有依赖，不做多余抽象。
-
-## 测试要求
-
+- **遵循官方**：遵循 Rust Style Guide（https://doc.rust-lang.org/style-guide/）与 rustfmt 默认风格。
+- **命名规则**：类型和枚举变体用 `UpperCamelCase`，字段、函数、变量、模块和宏用 `snake_case`，常量用 `SCREAMING_SNAKE_CASE`；详见 Rust Style Guide Names（https://doc.rust-lang.org/style-guide/advice.html#names）与 Rust API Guidelines（https://rust-lang.github.io/api-guidelines/naming.html）。
+- **Clippy**：遵循默认 lint（https://rust-lang.github.io/rust-clippy/master/），警告应修复而非忽略。
 - **测试独立成文件**：测试放对应 `tests.rs`，不写内联 `mod tests`。
-- **测试命名**：描述行为和预期结果，修改关键逻辑时补测试。
-
-## 项目约定
-
-- **模块组织**：不使用 `mod.rs`，用同名 `.rs` 配同名目录；过短且相关的文件应合并。
-- **偏移集中**：所有偏移放 `src/game/offsets.rs`，用 `Offsets::new()` 读取上游 FM24 布局，不用 TOML，不做溢出检测。
-- **进程只附加一次**：刷新时复用会话；快照用 `ArcSwap` 共享，状态用 `SnapshotState` 枚举序列化。
-
-## 上游与格式化
-
+- **模块组织**：不使用 `mod.rs`。
 - **上游只读**：`upstream/fm-editor/` 只通过 `#[path]` 引用，不修改、不处理其格式化和警告。
 - **格式化范围**：只格式化本项目 `src/` 文件，不做仓库级格式化。
 
