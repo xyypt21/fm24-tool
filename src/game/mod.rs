@@ -3,7 +3,6 @@
 //! 上游 fm-editor 源码通过 git submodule `upstream/fm-editor` 提供，
 //! 这里用 `#[path]` 原样引入，不修改上游文件。
 
-mod manager;
 mod memory;
 mod offsets;
 mod session;
