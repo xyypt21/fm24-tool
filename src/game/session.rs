@@ -1,7 +1,6 @@
 //! 游戏会话及人类主教练所控俱乐部的读取。
 
 use anyhow::{Result, anyhow, bail};
-use log::info;
 
 use super::Club;
 use super::memory::{read_pointer_vector, read_save_mark, read_u64};
@@ -14,26 +13,23 @@ use crate::process::FmProcess;
 /// 与运行中的 FM24 建立的读取会话。
 pub(crate) struct Session {
     fm: FmProcess,
-    /// 上次观察到的读档次数，用于检测读档。
-    last_save: u64,
 }
 
 impl Session {
-    /// 附加到运行中的 FM24，校验游戏版本并记录当前读档次数。
+    /// 附加到运行中的 FM24 并校验游戏版本。
     pub(crate) fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         if fm.build.version() != GameVersion::Fm24 {
             bail!("仅支持 FM24，当前为 {}", fm.build.version().display_name());
         }
-        let last_save = read_save_mark(&fm)?;
-        Ok(Self { fm, last_save })
+        Ok(Self { fm })
     }
 
-    /// 复用已附加的进程读取人类主教练所控俱乐部及球员，并在读档变化时输出日志。
+    /// 复用已附加的进程读取人类主教练所控俱乐部及球员。
     ///
     /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
-    pub(crate) fn read_club(&mut self) -> Result<Club> {
+    pub(crate) fn read_club(&self) -> Result<Club> {
         let fm = &self.fm;
         let root = fm.gp_base + offsets::MANAGER_ROOT;
         let container = read_u64(fm, root)?;
@@ -61,11 +57,11 @@ impl Session {
         let name_ptr = read_u64(fm, club + offsets::CLUB_NAME_OFFSET)?;
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
         let players = squad::read_players(fm, club)?;
-        let save = read_save_mark(&self.fm)?;
-        if save != self.last_save {
-            info!("检测到读档：读档次数 {} -> {save}", self.last_save);
-            self.last_save = save;
-        }
         Ok(Club { name, players })
+    }
+
+    /// 读取当前读档次数，用于跨会话检测读档。
+    pub(crate) fn save_mark(&self) -> Result<u64> {
+        read_save_mark(&self.fm)
     }
 }
