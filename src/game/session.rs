@@ -71,8 +71,9 @@ impl Session {
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
-        let mut players = squad::read_players(fm, club, game_date)?;
-        players.retain(Player::can_grow_ca);
+        let players = squad::read_players(fm, club, game_date)?;
+        let mut growable_players: Vec<Player> =
+            players.into_iter().filter(Player::can_grow_ca).collect();
         let save = read_save_mark(fm)?;
         match check_progress(self.last_save, save, self.last_game_date, game_date)? {
             Progress::Unchanged => {}
@@ -84,7 +85,7 @@ impl Session {
                 self.last_save = save;
             }
             Progress::MonthAdvanced => {
-                let raised = raise_players_ca(fm, &mut players)?;
+                let raised = raise_players_ca(fm, &mut growable_players)?;
                 info!(
                     "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
                     self.last_game_date.year(),
@@ -92,11 +93,11 @@ impl Session {
                     game_date.year(),
                     game_date.month() as u8
                 );
-                players.retain(Player::can_grow_ca);
+                growable_players.retain(Player::can_grow_ca);
             }
         }
         self.last_game_date = game_date;
-        Ok((name, players))
+        Ok((name, growable_players))
     }
 }
 
