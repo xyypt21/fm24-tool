@@ -78,16 +78,16 @@ impl Session {
     }
 }
 
-/// 仅接受上游已记录并校验过指纹的 FM24 Steam/Epic 构建。
+/// 仅接受上游已记录并校验过指纹的 FM24 Epic 构建。
 fn validate_build(build: GameBuild) -> Result<()> {
-    if build == GameBuild::FM24_STEAM || build == GameBuild::FM24_EPIC {
+    if build == GameBuild::FM24_EPIC {
         return Ok(());
     }
     if build.version() != GameVersion::Fm24 {
         bail!("仅支持 FM24，当前为 {}", build.display_name());
     }
     bail!(
-        "不支持的 FM24 构建：schema={}, fingerprint=0x{:016X}（仅支持 FM24_STEAM / FM24_EPIC）",
+        "不支持的 FM24 构建：schema={}, fingerprint=0x{:016X}（仅支持 FM24_EPIC）",
         build.schema_name(),
         build.fingerprint()
     );
