@@ -2,7 +2,7 @@
 
 use time::{Date, Month};
 
-use super::{Progress, calculate_ca_limit, check_progress, find_growable_players, next_ca};
+use super::{Progress, calculate_ca_limit, check_progress, find_growable_players};
 use crate::game::Player;
 
 fn date(year: i32, month: u8, day: u8) -> Date {
@@ -80,7 +80,7 @@ fn ca_limit_truncates_percentages() {
 }
 
 #[test]
-fn next_ca_respects_age_limit() {
+fn raised_only_when_ca_stays_within_age_limit() {
     let player = |ca, pa, age| Player {
         addr: 0,
         name: "测试球员".to_string(),
@@ -89,14 +89,14 @@ fn next_ca_respects_age_limit() {
         pa,
         age,
     };
-    assert_eq!(next_ca(&player(69, 100, 17.9)), Some(70));
-    assert_eq!(next_ca(&player(70, 100, 17.9)), None);
-    assert_eq!(next_ca(&player(79, 100, 18.0)), Some(80));
-    assert_eq!(next_ca(&player(80, 100, 18.0)), None);
-    assert_eq!(next_ca(&player(99, 100, 22.0)), Some(100));
-    assert_eq!(next_ca(&player(100, 100, 22.0)), None);
-    assert_eq!(next_ca(&player(50, 100, 24.0)), None);
-    assert_eq!(next_ca(&player(150, 100, 30.0)), None);
+    assert!(player(69, 100, 17.9).will_raise_ca());
+    assert!(!player(70, 100, 17.9).will_raise_ca());
+    assert!(player(79, 100, 18.0).will_raise_ca());
+    assert!(!player(80, 100, 18.0).will_raise_ca());
+    assert!(player(99, 100, 22.0).will_raise_ca());
+    assert!(!player(100, 100, 22.0).will_raise_ca());
+    assert!(!player(50, 100, 24.0).will_raise_ca());
+    assert!(!player(150, 100, 30.0).will_raise_ca());
 
     let players = vec![
         player(69, 100, 17.9),

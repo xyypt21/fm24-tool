@@ -31,7 +31,9 @@ pub(crate) struct Player {
 impl Player {
     /// 下个月 CA 是否会按年龄上限提升。
     pub(crate) fn will_raise_ca(&self) -> bool {
-        growth::next_ca(self).is_some()
+        self.ca
+            .checked_add(1)
+            .is_some_and(|ca| ca <= growth::calculate_ca_limit(self.age, self.ca, self.pa))
     }
 }
 

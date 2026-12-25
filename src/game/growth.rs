@@ -70,17 +70,11 @@ pub(crate) fn calculate_ca_limit(age: f64, ca: u16, pa: u16) -> u16 {
     }
 }
 
-/// 返回 CA +1 后不超过年龄对应上限时的下一 CA；不能提升时返回 `None`。
-pub(crate) fn next_ca(player: &Player) -> Option<u16> {
-    let ca = player.ca.checked_add(1)?;
-    (ca <= calculate_ca_limit(player.age, player.ca, player.pa)).then_some(ca)
-}
-
 /// 返回下个月 CA 会提升的球员副本。
 pub(crate) fn find_growable_players(players: &[Player]) -> Vec<Player> {
     players
         .iter()
-        .filter(|player| next_ca(player).is_some())
+        .filter(|player| player.will_raise_ca())
         .cloned()
         .collect()
 }
@@ -89,9 +83,7 @@ pub(crate) fn find_growable_players(players: &[Player]) -> Vec<Player> {
 pub(crate) fn raise_players_ca(fm: &FmProcess, growable: &mut [Player]) -> Result<usize> {
     let mut raised = 0;
     for player in growable {
-        let Some(ca) = next_ca(player) else {
-            continue;
-        };
+        let ca = player.ca + 1;
         let addr = player.addr + offsets::CA_OFFSET;
         write_bytes(fm, addr, &ca.to_le_bytes())
             .map_err(|error| anyhow!("球员 {} CA 写入失败：{error}", player.name))?;
