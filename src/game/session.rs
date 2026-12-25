@@ -5,7 +5,7 @@ use log::info;
 use time::Date;
 
 use super::Club;
-use super::growth::{raise_players_ca, read_save_mark};
+use super::growth::{Progress, check_progress, raise_players_ca, read_save_mark};
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
@@ -73,38 +73,24 @@ impl Session {
         let game_date = squad::calendar_date(today)?;
         let mut players = squad::read_players(fm, club, game_date)?;
         let save = read_save_mark(fm)?;
-        if save != self.last_save {
-            if save.checked_sub(self.last_save) != Some(1) {
-                bail!("读档次数变化异常：{} -> {save}", self.last_save);
+        match check_progress(self.last_save, save, self.last_game_date, game_date)? {
+            Progress::Unchanged => {}
+            Progress::Reloaded => {
+                info!(
+                    "检测到读档：读档次数 {} -> {save}，重置月份基准",
+                    self.last_save
+                );
+                self.last_save = save;
             }
-            info!(
-                "检测到读档：读档次数 {} -> {save}，重置月份基准",
-                self.last_save
-            );
-            self.last_save = save;
-        } else {
-            let months = (game_date.year() - self.last_game_date.year()) * 12
-                + i32::from(game_date.month() as u8)
-                - i32::from(self.last_game_date.month() as u8);
-            match months {
-                0 => {}
-                1 => {
-                    let raised = raise_players_ca(fm, &mut players)?;
-                    info!(
-                        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
-                        self.last_game_date.year(),
-                        self.last_game_date.month() as u8,
-                        game_date.year(),
-                        game_date.month() as u8
-                    );
-                }
-                _ => bail!(
-                    "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
+            Progress::MonthAdvanced => {
+                let raised = raise_players_ca(fm, &mut players)?;
+                info!(
+                    "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
                     self.last_game_date.year(),
                     self.last_game_date.month() as u8,
                     game_date.year(),
                     game_date.month() as u8
-                ),
+                );
             }
         }
         self.last_game_date = game_date;
