@@ -18,6 +18,12 @@
       margin: 0;
       box-shadow: none;
     }
+    article + article {
+      margin-top: 0.5rem;
+    }
+    article > h2 {
+      margin: 0 0 0.5rem;
+    }
     #lineup-wrap {
       max-height: 50vh;
       overflow: auto;
@@ -35,7 +41,10 @@
         <strong id="club-name">加载中…</strong>
         <small id="status"></small>
       </header>
-      <div id="lineup-wrap" hidden>
+    </article>
+    <article id="lineup-section" hidden>
+      <h2>候选阵容</h2>
+      <div id="lineup-wrap">
         <table>
           <thead>
             <tr>
@@ -52,7 +61,10 @@
           <tbody id="lineup-body"></tbody>
         </table>
       </div>
-      <div id="players-wrap" class="overflow-auto" hidden>
+    </article>
+    <article id="players-section" hidden>
+      <h2>可提升球员</h2>
+      <div id="players-wrap" class="overflow-auto">
         <table>
           <thead>
             <tr>
@@ -74,9 +86,9 @@
   <script>
     const nameEl = document.getElementById("club-name");
     const statusEl = document.getElementById("status");
-    const lineupWrapEl = document.getElementById("lineup-wrap");
+    const lineupSectionEl = document.getElementById("lineup-section");
+    const playersSectionEl = document.getElementById("players-section");
     const lineupBodyEl = document.getElementById("lineup-body");
-    const wrapEl = document.getElementById("players-wrap");
     const bodyEl = document.getElementById("players-body");
 
     function renderLineup(lineup) {
@@ -87,7 +99,7 @@
           row.insertCell().textContent = text;
         }
       }
-      lineupWrapEl.hidden = false;
+      lineupSectionEl.hidden = false;
     }
 
     function renderPlayers(players) {
@@ -98,7 +110,7 @@
           row.insertCell().textContent = text;
         }
       }
-      wrapEl.hidden = false;
+      playersSectionEl.hidden = false;
     }
 
     async function refresh() {
@@ -114,19 +126,19 @@
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
           statusEl.textContent = data.error;
-          lineupWrapEl.hidden = true;
-          wrapEl.hidden = true;
+          lineupSectionEl.hidden = true;
+          playersSectionEl.hidden = true;
         } else {
           nameEl.textContent = "加载中…";
           statusEl.textContent = "";
-          lineupWrapEl.hidden = true;
-          wrapEl.hidden = true;
+          lineupSectionEl.hidden = true;
+          playersSectionEl.hidden = true;
         }
       } catch (error) {
         nameEl.textContent = "无法读取状态";
         statusEl.textContent = String(error);
-        lineupWrapEl.hidden = true;
-        wrapEl.hidden = true;
+        lineupSectionEl.hidden = true;
+        playersSectionEl.hidden = true;
       }
     }
 
