@@ -21,18 +21,19 @@ const LINEUP_POSITIONS: [(&str, usize); 9] = [
     ("ST", 1),
 ];
 
-/// 单个位置的候选球员，按先预期 CA、后预期 PA 的顺序排列。
+/// 阵容中的一名球员，位置显示为场上位置加序号，例如 `DC1`。
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct LineupColumn {
+pub(crate) struct LineupPlayer {
     pub(crate) position: String,
-    pub(crate) players: Vec<String>,
+    #[serde(flatten)]
+    pub(crate) player: Player,
 }
 
-/// 按位置从可提升球员中挑选候选阵容；同一球员可出现在多个位置。
-pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupColumn> {
+/// 按位置从全部球员中挑选候选阵容，结果按位置顺序排列；同一球员可出现在多个位置。
+pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
     LINEUP_POSITIONS
         .iter()
-        .map(|&(position, count)| {
+        .flat_map(|&(position, count)| {
             let slots = if position == "GK" { 2 } else { count * 2 + 2 };
             let mut candidates: Vec<&Player> = players
                 .iter()
@@ -46,22 +47,22 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupColumn> {
             });
             let split = candidates.len().min(slots - 1);
             let rest = candidates.split_off(split);
-            let mut picked: Vec<String> = candidates
-                .into_iter()
-                .map(|player| player.name.clone())
-                .collect();
+            let mut picked: Vec<&Player> = candidates;
             if let Some(best_pa) = rest.into_iter().max_by(|a, b| {
                 a.pa_expected
                     .cmp(&b.pa_expected)
                     .then_with(|| a.ca_expected.cmp(&b.ca_expected))
                     .then_with(|| b.name.cmp(&a.name))
             }) {
-                picked.push(best_pa.name.clone());
+                picked.push(best_pa);
             }
-            LineupColumn {
-                position: position.to_string(),
-                players: picked,
-            }
+            picked
+                .into_iter()
+                .enumerate()
+                .map(move |(index, player)| LineupPlayer {
+                    position: format!("{position}{}", index + 1),
+                    player: player.clone(),
+                })
         })
         .collect()
 }

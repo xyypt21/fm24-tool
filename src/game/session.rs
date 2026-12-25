@@ -6,7 +6,7 @@ use time::Date;
 
 use super::Player;
 use super::growth::{Progress, check_progress, raise_players_ca, read_save_mark};
-use super::lineup::{LineupColumn, build_lineup};
+use super::lineup::{LineupPlayer, build_lineup};
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
@@ -39,11 +39,12 @@ impl Session {
     }
 
     /// 复用已附加的进程读取人类主教练所控俱乐部名称、候选阵容及可提升 CA 的球员；
-    /// 月份推进时提升球员 CA，检测到读档时只重置月份基准，等新档进入下个月才提升。
+    /// 候选阵容从全部球员生成，月份推进时提升可提升球员的 CA，
+    /// 检测到读档时只重置月份基准，等新档进入下个月才提升。
     ///
     /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
-    pub(crate) fn read_club(&mut self) -> Result<(String, Vec<LineupColumn>, Vec<Player>)> {
+    pub(crate) fn read_club(&mut self) -> Result<(String, Vec<LineupPlayer>, Vec<Player>)> {
         let fm = &self.fm;
         let root = fm.gp_base + offsets::MANAGER_ROOT;
         let container = read_u64(fm, root)?;
@@ -73,6 +74,7 @@ impl Session {
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
         let players = squad::read_players(fm, club, game_date)?;
+        let lineup = build_lineup(&players);
         let mut growable_players: Vec<Player> =
             players.into_iter().filter(Player::can_grow_ca).collect();
         let save = read_save_mark(fm)?;
@@ -97,7 +99,6 @@ impl Session {
             }
         }
         self.last_game_date = game_date;
-        let lineup = build_lineup(&growable_players);
         Ok((name, lineup, growable_players))
     }
 }

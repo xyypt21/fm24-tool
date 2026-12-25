@@ -1,6 +1,6 @@
 //! 阵容挑选的测试。
 
-use super::{LineupColumn, build_lineup};
+use super::{LineupPlayer, build_lineup};
 use crate::game::Player;
 
 fn player(name: &str, ca: u16, pa: u16, age: f64, positions: &[&str]) -> Player {
@@ -17,10 +17,10 @@ fn player(name: &str, ca: u16, pa: u16, age: f64, positions: &[&str]) -> Player 
     )
 }
 
-fn columns(players: &[Player]) -> Vec<(String, Vec<String>)> {
+fn slots(players: &[Player]) -> Vec<(String, String)> {
     build_lineup(players)
         .into_iter()
-        .map(|LineupColumn { position, players }| (position, players))
+        .map(|LineupPlayer { position, player }| (position, player.name))
         .collect()
 }
 
@@ -38,25 +38,27 @@ fn lineup_has_expected_positions_and_slot_counts() {
             )
         })
         .collect();
-    let result = build_lineup(&players);
-    let summary: Vec<_> = result
-        .iter()
-        .map(|column| (column.position.as_str(), column.players.len()))
+    let mut expected = Vec::new();
+    for (position, count) in [
+        ("GK", 2),
+        ("DL", 4),
+        ("DC", 6),
+        ("DR", 4),
+        ("DM", 6),
+        ("AML", 4),
+        ("AMC", 4),
+        ("AMR", 4),
+        ("ST", 4),
+    ] {
+        for index in 1..=count {
+            expected.push(format!("{position}{index}"));
+        }
+    }
+    let actual: Vec<_> = build_lineup(&players)
+        .into_iter()
+        .map(|entry| entry.position)
         .collect();
-    assert_eq!(
-        summary,
-        [
-            ("GK", 2),
-            ("DL", 4),
-            ("DC", 6),
-            ("DR", 4),
-            ("DM", 6),
-            ("AML", 4),
-            ("AMC", 4),
-            ("AMR", 4),
-            ("ST", 4),
-        ]
-    );
+    assert_eq!(actual, expected);
 }
 
 #[test]
@@ -67,12 +69,21 @@ fn lineup_picks_expected_ca_then_expected_pa() {
     }
     players.push(player("F", 70, 200, 17.0, &["DC"]));
     players.push(player("G", 80, 200, 23.5, &["DC"]));
-    let result = columns(&players);
-    let dc = result
-        .iter()
-        .find(|(position, _)| position == "DC")
-        .expect("存在 DC 列");
-    assert_eq!(dc.1, ["A", "B", "C", "D", "E", "F"]);
+    let dc: Vec<_> = slots(&players)
+        .into_iter()
+        .filter(|(position, _)| position.starts_with("DC"))
+        .collect();
+    assert_eq!(
+        dc,
+        [
+            ("DC1".to_string(), "A".to_string()),
+            ("DC2".to_string(), "B".to_string()),
+            ("DC3".to_string(), "C".to_string()),
+            ("DC4".to_string(), "D".to_string()),
+            ("DC5".to_string(), "E".to_string()),
+            ("DC6".to_string(), "F".to_string()),
+        ]
+    );
 }
 
 #[test]
@@ -81,21 +92,28 @@ fn same_player_can_appear_in_multiple_positions() {
         player("多面手", 100, 200, 24.0, &["DC", "DM"]),
         player("仅后腰", 90, 200, 24.0, &["DM"]),
     ];
-    let result = columns(&players);
-    let dc = result
+    let result = slots(&players);
+    let dc: Vec<_> = result
         .iter()
-        .find(|(position, _)| position == "DC")
-        .expect("存在 DC 列");
-    let dm = result
+        .filter(|(position, _)| position.starts_with("DC"))
+        .cloned()
+        .collect();
+    let dm: Vec<_> = result
         .iter()
-        .find(|(position, _)| position == "DM")
-        .expect("存在 DM 列");
-    assert_eq!(dc.1, ["多面手"]);
-    assert_eq!(dm.1, ["多面手", "仅后腰"]);
+        .filter(|(position, _)| position.starts_with("DM"))
+        .cloned()
+        .collect();
+    assert_eq!(dc, [("DC1".to_string(), "多面手".to_string())]);
+    assert_eq!(
+        dm,
+        [
+            ("DM1".to_string(), "多面手".to_string()),
+            ("DM2".to_string(), "仅后腰".to_string()),
+        ]
+    );
 }
 
 #[test]
 fn empty_positions_remain_empty() {
-    let result = columns(&[]);
-    assert!(result.iter().all(|(_, players)| players.is_empty()));
+    assert!(build_lineup(&[]).is_empty());
 }
