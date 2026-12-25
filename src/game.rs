@@ -66,14 +66,9 @@ impl Player {
         } else {
             ca
         };
-        let age_gap = (AGE_100 - age).clamp(0.0, 3.0);
-        let pa_expected = ((age_gap * 12.0 + f64::from(ca)) as u16).min(pa);
-        let ca_expected = if age >= AGE_100 {
-            ca
-        } else {
-            (((AGE_100 - age).min(1.0) * 12.0) + f64::from(ca)) as u16
-        }
-        .min(pa);
+        let age_gap = (AGE_100 - age).max(0.0);
+        let pa_expected = ((age_gap.min(3.0) * 12.0 + f64::from(ca)) as u16).min(pa);
+        let ca_expected = ((age_gap.min(1.0) * 12.0 + f64::from(ca)) as u16).min(pa);
         Self {
             addr,
             name,
