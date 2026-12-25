@@ -71,11 +71,12 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let attributes_start = (offsets::PLAYER_ATTRIBUTES_BEGIN - shift) as usize;
     let attributes_end = (offsets::PLAYER_ATTRIBUTES_END - shift) as usize;
     let attributes = &raw[attributes_start..attributes_end];
-    let attribute_at = |offset: u64| (offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
-    let ca_at = attribute_at(offsets::CA_OFFSET);
-    let ca = u16::from_le_bytes([attributes[ca_at], attributes[ca_at + 1]]);
-    let pa_at = attribute_at(offsets::PA_OFFSET);
-    let pa = u16::from_le_bytes([attributes[pa_at], attributes[pa_at + 1]]);
+    let read_u16 = |offset: u64| {
+        let at = (offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
+        u16::from_le_bytes([attributes[at], attributes[at + 1]])
+    };
+    let ca = read_u16(offsets::CA_OFFSET);
+    let pa = read_u16(offsets::PA_OFFSET);
     let positions = read_positions(attributes);
     let dob_at = offsets::DOB_OFFSET as usize;
     let dob = calendar_date(GameDate {
