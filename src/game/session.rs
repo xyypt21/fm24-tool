@@ -4,11 +4,11 @@ use anyhow::{Result, anyhow, bail};
 use log::info;
 use time::Date;
 
-use super::Player;
 use super::growth::{Progress, check_progress, raise_players_ca, read_save_mark};
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
+use super::{Player, sort_players};
 use crate::fields::resolve_sub_ptr;
 use crate::game_version::{GameBuild, GameVersion};
 use crate::process::FmProcess;
@@ -86,6 +86,7 @@ impl Session {
             }
             Progress::MonthAdvanced => {
                 let raised = raise_players_ca(fm, &mut growable_players)?;
+                sort_players(&mut growable_players);
                 info!(
                     "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
                     self.last_game_date.year(),

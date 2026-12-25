@@ -74,7 +74,7 @@ pub(crate) fn raise_players_ca(fm: &FmProcess, growable: &mut [Player]) -> Resul
                 player.name
             );
         }
-        player.ca = ca;
+        player.set_ca(ca);
         raised += 1;
     }
     Ok(raised)

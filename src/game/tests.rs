@@ -1,6 +1,6 @@
 //! 球员领域模型的测试。
 
-use super::Player;
+use super::{Player, sort_players};
 
 fn player(ca: u16, pa: u16, age: f64) -> Player {
     Player::new(0, "测试球员".to_string(), Vec::new(), ca, pa, age)
@@ -47,6 +47,18 @@ fn ca_expected_raises_ca_by_at_most_one_year() {
     assert_eq!(player(100, 200, 22.0).ca_expected, 112);
     assert_eq!(player(50, 200, 17.9).ca_expected, 62);
     assert_eq!(player(100, 100, 22.0).ca_expected, 100);
+}
+
+#[test]
+fn players_sort_by_expected_ca_then_expected_pa() {
+    let mut players = vec![
+        Player::new(0, "B".to_string(), Vec::new(), 90, 300, 18.0),
+        Player::new(0, "A".to_string(), Vec::new(), 100, 200, 23.9),
+        Player::new(0, "C".to_string(), Vec::new(), 90, 300, 18.0),
+    ];
+    sort_players(&mut players);
+    let names: Vec<_> = players.iter().map(|player| player.name.as_str()).collect();
+    assert_eq!(names, ["B", "C", "A"]);
 }
 
 #[test]

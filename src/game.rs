@@ -14,9 +14,11 @@ const AGE_90: f64 = 22.0;
 /// 22-24 岁时 CA 上限为 PA；达到 24 岁后 CA 不再增长。
 const AGE_100: f64 = 24.0;
 
+pub(crate) use lineup::{LineupColumn, build_lineup};
 pub(crate) use session::Session;
 
 mod growth;
+mod lineup;
 mod memory;
 mod offsets;
 mod session;
@@ -66,9 +68,7 @@ impl Player {
         } else {
             ca
         };
-        let age_gap = (AGE_100 - age).max(0.0);
-        let pa_expected = ((age_gap.min(3.0) * 12.0 + f64::from(ca)) as u16).min(pa);
-        let ca_expected = ((age_gap.min(1.0) * 12.0 + f64::from(ca)) as u16).min(pa);
+        let (ca_expected, pa_expected) = expected_values(ca, pa, age);
         Self {
             addr,
             name,
@@ -82,19 +82,34 @@ impl Player {
         }
     }
 
+    /// 更新 CA，并同步重新计算依赖 CA 的预期 CA 与预期 PA。
+    pub(crate) fn set_ca(&mut self, ca: u16) {
+        self.ca = ca;
+        (self.ca_expected, self.pa_expected) = expected_values(ca, self.pa, self.age);
+    }
+
     /// 下个月 CA 是否会按年龄上限提升。
     pub(crate) fn can_grow_ca(&self) -> bool {
         self.ca.checked_add(1).is_some_and(|ca| ca <= self.ca_limit)
     }
 }
 
-/// 按 CA 降序、PA 降序、姓名升序排序。
+/// 按预期 CA 降序、预期 PA 降序、姓名升序排序。
 pub(crate) fn sort_players(players: &mut [Player]) {
     players.sort_by(|a, b| {
-        b.ca.cmp(&a.ca)
-            .then_with(|| b.pa.cmp(&a.pa))
+        b.ca_expected
+            .cmp(&a.ca_expected)
+            .then_with(|| b.pa_expected.cmp(&a.pa_expected))
             .then_with(|| a.name.cmp(&b.name))
     });
+}
+
+/// 按年龄和当前 CA 计算预期 CA 与预期 PA。
+fn expected_values(ca: u16, pa: u16, age: f64) -> (u16, u16) {
+    let age_gap = (AGE_100 - age).max(0.0);
+    let ca_expected = ((age_gap.min(1.0) * 12.0 + f64::from(ca)) as u16).min(pa);
+    let pa_expected = ((age_gap.min(3.0) * 12.0 + f64::from(ca)) as u16).min(pa);
+    (ca_expected, pa_expected)
 }
 
 // 上游源码内部使用 `crate::fields` 等路径，这里重导出对应模块供 crate 根再导出。

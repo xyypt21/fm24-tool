@@ -8,7 +8,7 @@ use anyhow::Result;
 use arc_swap::ArcSwap;
 use serde::Serialize;
 
-use crate::game::{Player, Session};
+use crate::game::{LineupColumn, Player, Session, build_lineup};
 
 /// 刷新间隔。
 const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
@@ -20,9 +20,10 @@ pub(crate) enum SnapshotState {
     /// 尚未完成首次读取。
     #[default]
     Loading,
-    /// 读取成功，包含所控俱乐部全名与仍可提升 CA 的球员。
+    /// 读取成功，包含所控俱乐部全名、候选阵容与仍可提升 CA 的球员。
     Ready {
         club_name: String,
+        lineup: Vec<LineupColumn>,
         players: Vec<Player>,
     },
     /// 读取失败，包含最近一次错误信息。
@@ -37,7 +38,14 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
         let mut session = None;
         loop {
             let snapshot = match read_with_session(&mut session) {
-                Ok((club_name, players)) => SnapshotState::Ready { club_name, players },
+                Ok((club_name, players)) => {
+                    let lineup = build_lineup(&players);
+                    SnapshotState::Ready {
+                        club_name,
+                        lineup,
+                        players,
+                    }
+                }
                 Err(error) => SnapshotState::Failed {
                     error: format!("{error:#}"),
                 },

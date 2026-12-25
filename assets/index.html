@@ -18,6 +18,9 @@
       margin: 0;
       box-shadow: none;
     }
+    #lineup-wrap {
+      overflow: auto;
+    }
     #players-wrap {
       max-height: 70vh;
       overflow: auto;
@@ -31,6 +34,14 @@
         <strong id="club-name">加载中…</strong>
         <small id="status"></small>
       </header>
+      <div id="lineup-wrap" hidden>
+        <table>
+          <thead>
+            <tr id="lineup-head"></tr>
+          </thead>
+          <tbody id="lineup-body"></tbody>
+        </table>
+      </div>
       <div id="players-wrap" class="overflow-auto" hidden>
         <table>
           <thead>
@@ -53,8 +64,29 @@
   <script>
     const nameEl = document.getElementById("club-name");
     const statusEl = document.getElementById("status");
+    const lineupWrapEl = document.getElementById("lineup-wrap");
+    const lineupHeadEl = document.getElementById("lineup-head");
+    const lineupBodyEl = document.getElementById("lineup-body");
     const wrapEl = document.getElementById("players-wrap");
     const bodyEl = document.getElementById("players-body");
+
+    function renderLineup(lineup) {
+      lineupHeadEl.replaceChildren();
+      lineupBodyEl.replaceChildren();
+      for (const column of lineup) {
+        const th = document.createElement("th");
+        th.textContent = column.position;
+        lineupHeadEl.append(th);
+      }
+      const rows = Math.max(0, ...lineup.map((column) => column.players.length));
+      for (let rowIndex = 0; rowIndex < rows; rowIndex++) {
+        const row = lineupBodyEl.insertRow();
+        for (const column of lineup) {
+          row.insertCell().textContent = column.players[rowIndex] ?? "";
+        }
+      }
+      lineupWrapEl.hidden = false;
+    }
 
     function renderPlayers(players) {
       bodyEl.replaceChildren();
@@ -75,19 +107,23 @@
         if (data.state === "ready") {
           nameEl.textContent = `${data.club_name}（${data.players.length} 名球员）`;
           statusEl.textContent = "已连接游戏";
+          renderLineup(data.lineup);
           renderPlayers(data.players);
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
           statusEl.textContent = data.error;
+          lineupWrapEl.hidden = true;
           wrapEl.hidden = true;
         } else {
           nameEl.textContent = "加载中…";
           statusEl.textContent = "";
+          lineupWrapEl.hidden = true;
           wrapEl.hidden = true;
         }
       } catch (error) {
         nameEl.textContent = "无法读取状态";
         statusEl.textContent = String(error);
+        lineupWrapEl.hidden = true;
         wrapEl.hidden = true;
       }
     }
