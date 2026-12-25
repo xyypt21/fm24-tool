@@ -3,10 +3,23 @@
 use anyhow::{Result, anyhow, bail};
 use time::Date;
 
-use super::memory::{read_u16, write_bytes};
+use super::memory::{read_u16, read_u64, write_bytes};
 use super::offsets;
 use super::{Player, sort_players};
 use crate::process::FmProcess;
+
+/// 读取当前读档次数；地址无效、读取失败或次数为 0 时报错。
+pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
+    let object = read_u64(fm, fm.gp_base + offsets::SAVEGAME_OBJECT_RVA)?;
+    if !(0x10000..0x7FFF_FFFF_FFFF).contains(&object) {
+        bail!("存档对象地址无效：0x{object:X}");
+    }
+    let loads = read_u64(fm, object + offsets::SAVEGAME_LOADS_OFFSET)?;
+    if loads == 0 {
+        bail!("读档次数为 0");
+    }
+    Ok(loads)
+}
 
 /// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
 /// （含 12 月到次年 1 月），其他变化报错。
@@ -26,14 +39,13 @@ pub(crate) fn is_month_advanced(previous: Date, current: Date) -> Result<bool> {
     }
 }
 
-/// 将全部未达到 PA 的球员 CA 提升 1 并写回游戏内存、回读校验，返回提升人数。
+/// 将 CA 提升 1 后不超过 PA 的球员提升 1，写回游戏内存并回读校验，返回提升人数。
 pub(crate) fn raise_players_ca(fm: &FmProcess, players: &mut [Player]) -> Result<usize> {
     let mut raised = 0;
     for player in players.iter_mut() {
-        if player.ca >= player.pa {
+        let Some(ca) = player.ca.checked_add(1).filter(|&ca| ca <= player.pa) else {
             continue;
-        }
-        let ca = player.ca + 1;
+        };
         let addr = player.addr + offsets::CA_OFFSET;
         let describe_failure = |action: &str| {
             format!(

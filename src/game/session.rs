@@ -5,8 +5,8 @@ use log::info;
 use time::Date;
 
 use super::Club;
-use super::growth::{is_month_advanced, raise_players_ca};
-use super::memory::{read_pointer_vector, read_save_mark, read_u64};
+use super::growth::{is_month_advanced, raise_players_ca, read_save_mark};
+use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
 use crate::fields::resolve_sub_ptr;
