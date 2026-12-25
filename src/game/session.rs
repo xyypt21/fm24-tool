@@ -4,7 +4,7 @@ use anyhow::{Result, anyhow, bail};
 use log::info;
 use time::Date;
 
-use super::Club;
+use super::Player;
 use super::growth::{
     Progress, check_progress, find_growable_players, raise_players_ca, read_save_mark,
 };
@@ -39,12 +39,12 @@ impl Session {
         })
     }
 
-    /// 复用已附加的进程读取人类主教练所控俱乐部及球员；月份推进时提升球员 CA，
+    /// 复用已附加的进程读取人类主教练所控俱乐部名称及可提升 CA 的球员；月份推进时提升球员 CA，
     /// 检测到读档时只重置月份基准，等新档进入下个月才提升。
     ///
     /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
-    pub(crate) fn read_club(&mut self) -> Result<Club> {
+    pub(crate) fn read_club(&mut self) -> Result<(String, Vec<Player>)> {
         let fm = &self.fm;
         let root = fm.gp_base + offsets::MANAGER_ROOT;
         let container = read_u64(fm, root)?;
@@ -73,7 +73,7 @@ impl Session {
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
-        let mut players = squad::read_players(fm, club, game_date)?;
+        let players = squad::read_players(fm, club, game_date)?;
         let mut growable = find_growable_players(&players);
         let save = read_save_mark(fm)?;
         match check_progress(self.last_save, save, self.last_game_date, game_date)? {
@@ -94,13 +94,11 @@ impl Session {
                     game_date.year(),
                     game_date.month() as u8
                 );
-                if raised > 0 {
-                    players = squad::read_players(fm, club, game_date)?;
-                }
             }
         }
         self.last_game_date = game_date;
-        Ok(Club { name, players })
+        growable.retain(Player::will_raise_ca);
+        Ok((name, growable))
     }
 }
 
