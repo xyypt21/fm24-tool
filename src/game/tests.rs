@@ -40,12 +40,12 @@ fn pa_expected_projects_monthly_growth_up_to_three_years() {
 }
 
 #[test]
-fn ca_expected_raises_ca_by_at_most_one() {
+fn ca_expected_raises_ca_by_at_most_one_year() {
     assert_eq!(player(100, 200, 24.0).ca_expected, 100);
     assert_eq!(player(100, 200, 30.0).ca_expected, 100);
-    assert_eq!(player(100, 200, 23.9).ca_expected, 100);
-    assert_eq!(player(100, 200, 22.0).ca_expected, 101);
-    assert_eq!(player(50, 200, 17.9).ca_expected, 51);
+    assert_eq!(player(100, 200, 23.9).ca_expected, 101);
+    assert_eq!(player(100, 200, 22.0).ca_expected, 112);
+    assert_eq!(player(50, 200, 17.9).ca_expected, 62);
     assert_eq!(player(100, 100, 22.0).ca_expected, 100);
 }
 

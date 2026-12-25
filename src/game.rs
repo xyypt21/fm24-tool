@@ -71,7 +71,7 @@ impl Player {
         let ca_expected = if age >= AGE_100 {
             ca
         } else {
-            ((AGE_100 - age).min(1.0) + f64::from(ca)) as u16
+            (((AGE_100 - age).min(1.0) * 12.0) + f64::from(ca)) as u16
         }
         .min(pa);
         Self {
