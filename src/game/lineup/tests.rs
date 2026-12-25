@@ -41,14 +41,14 @@ fn lineup_has_expected_positions_and_slot_counts() {
     let mut expected = Vec::new();
     for (position, count) in [
         ("GK", 2),
-        ("DL", 5),
-        ("DC", 7),
-        ("DR", 5),
-        ("DM", 7),
-        ("AML", 5),
-        ("AMC", 5),
-        ("AMR", 5),
-        ("ST", 5),
+        ("DL", 4),
+        ("DC", 6),
+        ("DR", 4),
+        ("DM", 6),
+        ("AML", 4),
+        ("AMC", 4),
+        ("AMR", 4),
+        ("ST", 4),
     ] {
         for index in 1..=count {
             expected.push(format!("{position}{index}"));
@@ -77,12 +77,11 @@ fn lineup_picks_expected_ca_then_expected_pa() {
         dc,
         [
             ("DC1".to_string(), "A".to_string()),
-            ("DC2".to_string(), "B".to_string()),
-            ("DC3".to_string(), "C".to_string()),
-            ("DC4".to_string(), "D".to_string()),
-            ("DC5".to_string(), "E".to_string()),
-            ("DC6".to_string(), "G".to_string()),
-            ("DC7".to_string(), "F".to_string()),
+            ("DC2".to_string(), "F".to_string()),
+            ("DC3".to_string(), "B".to_string()),
+            ("DC4".to_string(), "C".to_string()),
+            ("DC5".to_string(), "D".to_string()),
+            ("DC6".to_string(), "E".to_string()),
         ]
     );
 }
