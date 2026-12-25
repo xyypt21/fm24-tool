@@ -58,38 +58,18 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec
 /// 读取单个球员地址；虚拟球员返回 `None`，其他未知类别报错。
 fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>> {
     let vtable = read_u64(fm, addr)?;
-    match vtable.checked_sub(fm.gp_base) {
-        Some(offsets::PLAYER_VTABLE) => read_normal_player(fm, addr, today).map(Some),
-        Some(offsets::PLAYER_COACH_VTABLE) => read_player_coach(fm, addr, today).map(Some),
-        Some(offsets::VIRTUAL_PLAYER_VTABLE) => Ok(None),
+    let shift = match vtable.checked_sub(fm.gp_base) {
+        Some(offsets::PLAYER_VTABLE) => 0,
+        Some(offsets::PLAYER_COACH_VTABLE) => offsets::PLAYER_COACH_SHIFT as usize,
+        Some(offsets::VIRTUAL_PLAYER_VTABLE) => return Ok(None),
         _ => bail!("球员 0x{addr:X} 的类别未识别：vtable=0x{vtable:X}"),
-    }
-}
-
-/// 读取普通球员：球员部分与人员信息块都从对象起点按 schema 偏移排列。
-fn read_normal_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Player> {
-    let raw = read_bytes(fm, addr, offsets::PLAYER_STRUCT_SIZE as usize)
-        .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
-    parse_player(fm, addr, &raw, &raw, today)
-}
-
-/// 读取球员兼职员：球员部分在对象开头，人员信息块整体后移 `PLAYER_COACH_SHIFT`。
-fn read_player_coach(fm: &FmProcess, addr: u64, today: Date) -> Result<Player> {
+    };
     let size = offsets::PLAYER_STRUCT_SIZE as usize;
-    let shift = offsets::PLAYER_COACH_SHIFT as usize;
+    // 球员部分在对象开头，人员信息块对球员兼职员整体后移 `shift`。
     let raw = read_bytes(fm, addr, size + shift)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
-    parse_player(fm, addr, &raw[..size], &raw[shift..shift + size], today)
-}
-
-/// 从球员部分与人员信息块解析球员字段。
-fn parse_player(
-    fm: &FmProcess,
-    addr: u64,
-    player_raw: &[u8],
-    person_raw: &[u8],
-    today: Date,
-) -> Result<Player> {
+    let player_raw = &raw[..size];
+    let person_raw = &raw[shift..shift + size];
     let name =
         read_player_name(fm, person_raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
     let player_u16 =
@@ -109,14 +89,14 @@ fn parse_player(
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
         .map_err(|error| anyhow!("球员 0x{addr:X} 年龄计算失败：{error}"))?;
-    Ok(Player {
+    Ok(Some(Player {
         addr,
         name,
         positions,
         ca,
         pa,
         age,
-    })
+    }))
 }
 
 /// 从属性窗口解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
