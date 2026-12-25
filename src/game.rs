@@ -5,14 +5,14 @@
 
 use serde::Serialize;
 
-/// 24 岁：达到该年龄后 CA 不再增长。
-const AGE_100: f64 = 24.0;
-/// 22 岁：达到该年龄后 CA 上限为 PA 的 100%。
-const AGE_90: f64 = 22.0;
-/// 20 岁：达到该年龄后 CA 上限为 PA 的 90%。
-const AGE_80: f64 = 20.0;
-/// 18 岁：达到该年龄后 CA 上限为 PA 的 80%。
+/// 低于 18 岁时 CA 上限为 PA 的 70%。
 const AGE_70: f64 = 18.0;
+/// 低于 20 岁时 CA 上限为 PA 的 80%。
+const AGE_80: f64 = 20.0;
+/// 低于 22 岁时 CA 上限为 PA 的 90%。
+const AGE_90: f64 = 22.0;
+/// 22-24 岁时 CA 上限为 PA；达到 24 岁后 CA 不再增长。
+const AGE_100: f64 = 24.0;
 
 pub(crate) use session::Session;
 
@@ -53,12 +53,16 @@ impl Player {
         pa: u16,
         age: f64,
     ) -> Self {
-        let ca_limit = match age {
-            age if age >= AGE_100 => ca,
-            age if age >= AGE_90 => pa,
-            age if age >= AGE_80 => (u32::from(pa) * 90 / 100) as u16,
-            age if age >= AGE_70 => (u32::from(pa) * 80 / 100) as u16,
-            _ => (u32::from(pa) * 70 / 100) as u16,
+        let ca_limit = if age < AGE_70 {
+            (u32::from(pa) * 7 / 10) as u16
+        } else if age < AGE_80 {
+            (u32::from(pa) * 8 / 10) as u16
+        } else if age < AGE_90 {
+            (u32::from(pa) * 9 / 10) as u16
+        } else if age < AGE_100 {
+            pa
+        } else {
+            ca
         };
         let pa_expected = if age >= AGE_100 {
             ca
