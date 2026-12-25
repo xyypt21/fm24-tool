@@ -1,7 +1,7 @@
 //! 按位置挑选球员组成候选阵容。
 //!
 //! 阵型包含 11 个位置：1GK、1DL、2DC、1DR、2DM、1AML、1AMC、1AMR、1ST。
-//! 门将固定 2 个空位，其他位置空位数为人数 * 2 + 2；
+//! 门将固定 2 个空位，其他位置空位数为人数 * 2 + 3；
 //! 每个位置先按预期 CA 挑选“空位数 - 1”人，再从未选中球员中选预期 PA 最高的人。
 
 use std::cmp::Reverse;
@@ -44,7 +44,7 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
     LINEUP_POSITIONS
         .iter()
         .flat_map(|&(position, count)| {
-            let slots = if position == "GK" { 2 } else { count * 2 + 2 };
+            let slots = if position == "GK" { 2 } else { count * 2 + 3 };
             let mut candidates: Vec<&Player> = players
                 .iter()
                 .filter(|player| {
