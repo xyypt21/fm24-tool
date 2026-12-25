@@ -34,6 +34,8 @@ fn pa_expected_projects_monthly_growth_until_24() {
     assert_eq!(player(100, 200, 23.9).pa_expected, 101);
     assert_eq!(player(100, 200, 22.0).pa_expected, 124);
     assert_eq!(player(50, 200, 17.9).pa_expected, 123);
+    assert_eq!(player(100, 100, 22.0).pa_expected, 100);
+    assert_eq!(player(50, 60, 17.9).pa_expected, 60);
 }
 
 #[test]
