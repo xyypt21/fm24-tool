@@ -58,11 +58,6 @@ pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
     Ok(loads)
 }
 
-/// 原位保留下个月 CA 会按年龄上限提升的球员。
-pub(crate) fn retain_ca_growable_players(players: &mut Vec<Player>) {
-    players.retain(Player::can_grow_ca);
-}
-
 /// 将指定球员的 CA 提升 1，写回游戏内存并回读校验，返回提升人数。
 pub(crate) fn raise_players_ca(fm: &FmProcess, growable: &mut [Player]) -> Result<usize> {
     let mut raised = 0;
