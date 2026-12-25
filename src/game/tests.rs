@@ -28,6 +28,15 @@ fn ca_limit_truncates_percentages() {
 }
 
 #[test]
+fn expected_pa_projects_monthly_growth_until_24() {
+    assert_eq!(player(100, 200, 24.0).expected_pa, 100);
+    assert_eq!(player(100, 200, 30.0).expected_pa, 100);
+    assert_eq!(player(100, 200, 23.9).expected_pa, 101);
+    assert_eq!(player(100, 200, 22.0).expected_pa, 124);
+    assert_eq!(player(50, 200, 17.9).expected_pa, 123);
+}
+
+#[test]
 fn can_grow_ca_respects_age_limit() {
     assert!(player(69, 100, 17.9).can_grow_ca());
     assert!(!player(70, 100, 17.9).can_grow_ca());

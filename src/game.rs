@@ -5,6 +5,12 @@
 
 use serde::Serialize;
 
+/// 球员成长年龄档位。
+const AGE_18: f64 = 18.0;
+const AGE_20: f64 = 20.0;
+const AGE_22: f64 = 22.0;
+const AGE_24: f64 = 24.0;
+
 pub(crate) use session::Session;
 
 mod growth;
@@ -25,6 +31,8 @@ pub(crate) struct Player {
     pub(crate) ca: u16,
     /// 按年龄计算的 CA 上限。
     pub(crate) ca_limit: u16,
+    /// 按年龄和每月 CA +1 计算的预期 PA。
+    pub(crate) expected_pa: u16,
     pub(crate) pa: u16,
     /// 年龄（岁），保留一位小数。
     pub(crate) age: f64,
@@ -43,11 +51,16 @@ impl Player {
         age: f64,
     ) -> Self {
         let ca_limit = match age {
-            age if age >= 24.0 => ca,
-            age if age >= 22.0 => pa,
-            age if age >= 20.0 => (u32::from(pa) * 90 / 100) as u16,
-            age if age >= 18.0 => (u32::from(pa) * 80 / 100) as u16,
+            age if age >= AGE_24 => ca,
+            age if age >= AGE_22 => pa,
+            age if age >= AGE_20 => (u32::from(pa) * 90 / 100) as u16,
+            age if age >= AGE_18 => (u32::from(pa) * 80 / 100) as u16,
             _ => (u32::from(pa) * 70 / 100) as u16,
+        };
+        let expected_pa = if age >= AGE_24 {
+            ca
+        } else {
+            ((AGE_24 - age) * 12.0 + f64::from(ca)) as u16
         };
         Self {
             addr,
@@ -55,6 +68,7 @@ impl Player {
             positions,
             ca,
             ca_limit,
+            expected_pa,
             pa,
             age,
         }
