@@ -2,7 +2,7 @@
 
 use time::{Date, Month};
 
-use super::{Progress, check_progress};
+use super::{Progress, calculate_ca_limit, check_progress};
 
 fn date(year: i32, month: u8, day: u8) -> Date {
     Date::from_calendar_date(year, Month::try_from(month).unwrap(), day).unwrap()
@@ -55,4 +55,25 @@ fn month_advanced_only_by_one() {
     assert!(check_progress(3, 3, date(2026, 12, 1), date(2028, 1, 1)).is_err());
     assert!(check_progress(3, 3, date(2027, 1, 1), date(2026, 1, 1)).is_err());
     assert!(check_progress(3, 3, date(2026, 5, 1), date(2027, 6, 1)).is_err());
+}
+
+#[test]
+fn ca_limit_depends_on_age() {
+    assert_eq!(calculate_ca_limit(17.9, 50, 100), 70);
+    assert_eq!(calculate_ca_limit(18.0, 50, 100), 80);
+    assert_eq!(calculate_ca_limit(19.9, 50, 100), 80);
+    assert_eq!(calculate_ca_limit(20.0, 50, 100), 90);
+    assert_eq!(calculate_ca_limit(21.9, 50, 100), 90);
+    assert_eq!(calculate_ca_limit(22.0, 50, 100), 100);
+    assert_eq!(calculate_ca_limit(23.9, 50, 100), 100);
+    assert_eq!(calculate_ca_limit(24.0, 50, 100), 50);
+    assert_eq!(calculate_ca_limit(30.0, 150, 100), 150);
+}
+
+#[test]
+fn ca_limit_truncates_percentages() {
+    assert_eq!(calculate_ca_limit(20.0, 100, 199), 179);
+    assert_eq!(calculate_ca_limit(20.0, 100, 198), 178);
+    assert_eq!(calculate_ca_limit(18.0, 100, 199), 159);
+    assert_eq!(calculate_ca_limit(17.9, 100, 199), 139);
 }
