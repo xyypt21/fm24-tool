@@ -94,10 +94,10 @@ impl Session {
                     game_date.year(),
                     game_date.month() as u8
                 );
+                growable = find_growable_players(&growable);
             }
         }
         self.last_game_date = game_date;
-        growable.retain(Player::will_raise_ca);
         Ok((name, growable))
     }
 }

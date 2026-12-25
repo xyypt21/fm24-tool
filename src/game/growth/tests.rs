@@ -80,7 +80,7 @@ fn ca_limit_truncates_percentages() {
 }
 
 #[test]
-fn raised_only_when_ca_stays_within_age_limit() {
+fn growable_players_respect_age_limit() {
     let player = |ca, pa, age| Player {
         addr: 0,
         name: "测试球员".to_string(),
@@ -89,14 +89,15 @@ fn raised_only_when_ca_stays_within_age_limit() {
         pa,
         age,
     };
-    assert!(player(69, 100, 17.9).will_raise_ca());
-    assert!(!player(70, 100, 17.9).will_raise_ca());
-    assert!(player(79, 100, 18.0).will_raise_ca());
-    assert!(!player(80, 100, 18.0).will_raise_ca());
-    assert!(player(99, 100, 22.0).will_raise_ca());
-    assert!(!player(100, 100, 22.0).will_raise_ca());
-    assert!(!player(50, 100, 24.0).will_raise_ca());
-    assert!(!player(150, 100, 30.0).will_raise_ca());
+    let grows = |ca, pa, age| !find_growable_players(&[player(ca, pa, age)]).is_empty();
+    assert!(grows(69, 100, 17.9));
+    assert!(!grows(70, 100, 17.9));
+    assert!(grows(79, 100, 18.0));
+    assert!(!grows(80, 100, 18.0));
+    assert!(grows(99, 100, 22.0));
+    assert!(!grows(100, 100, 22.0));
+    assert!(!grows(50, 100, 24.0));
+    assert!(!grows(150, 100, 30.0));
 
     let players = vec![
         player(69, 100, 17.9),

@@ -28,15 +28,6 @@ pub(crate) struct Player {
     pub(crate) age: f64,
 }
 
-impl Player {
-    /// 下个月 CA 是否会按年龄上限提升。
-    pub(crate) fn will_raise_ca(&self) -> bool {
-        self.ca
-            .checked_add(1)
-            .is_some_and(|ca| ca <= growth::calculate_ca_limit(self.age, self.ca, self.pa))
-    }
-}
-
 /// 按 CA 降序、PA 降序、姓名升序排序。
 pub(crate) fn sort_players(players: &mut [Player]) {
     players.sort_by(|a, b| {

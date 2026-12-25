@@ -74,7 +74,12 @@ pub(crate) fn calculate_ca_limit(age: f64, ca: u16, pa: u16) -> u16 {
 pub(crate) fn find_growable_players(players: &[Player]) -> Vec<Player> {
     players
         .iter()
-        .filter(|player| player.will_raise_ca())
+        .filter(|player| {
+            player
+                .ca
+                .checked_add(1)
+                .is_some_and(|ca| ca <= calculate_ca_limit(player.age, player.ca, player.pa))
+        })
         .cloned()
         .collect()
 }
