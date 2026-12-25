@@ -10,7 +10,7 @@ pub(crate) fn read_bytes(fm: &FmProcess, addr: u64, len: usize) -> Result<Vec<u8
 }
 
 /// 解析已读取缓冲区指定偏移的小端 u16（复用一次读取结果，不额外跨进程读取）。
-pub(crate) fn read_u16(bytes: &[u8], offset: usize) -> u16 {
+pub(crate) fn decode_u16(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 

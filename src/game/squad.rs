@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 use time::Date;
 
-use super::memory::{read_bytes, read_pointer_vector, read_u16, read_u64};
+use super::memory::{decode_u16, read_bytes, read_pointer_vector, read_u64};
 use super::offsets;
 use super::{Player, sort_players};
 use crate::game_date::GameDate;
@@ -69,13 +69,13 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
     // 球员部分（CA/PA、位置）不随人员信息块后移，位于 `raw` 中的偏移需减去 shift。
     let raw_offset = |offset: u64| (offset - shift) as usize;
-    let ca = read_u16(&raw, raw_offset(offsets::CA_OFFSET));
-    let pa = read_u16(&raw, raw_offset(offsets::PA_OFFSET));
+    let ca = decode_u16(&raw, raw_offset(offsets::CA_OFFSET));
+    let pa = decode_u16(&raw, raw_offset(offsets::PA_OFFSET));
     let positions = read_positions(&raw, shift);
     let dob = offsets::DOB_OFFSET as usize;
     let dob = calendar_date(GameDate {
-        day: read_u16(&raw, dob) & 0x1FF,
-        year: read_u16(&raw, dob + 2),
+        day: decode_u16(&raw, dob) & 0x1FF,
+        year: decode_u16(&raw, dob + 2),
     })
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
