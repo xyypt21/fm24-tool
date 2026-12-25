@@ -68,7 +68,9 @@ impl Player {
         } else {
             ca
         };
-        let (ca_expected, pa_expected) = expected_values(ca, pa, age);
+        let age_gap = (AGE_100 - age).max(0.0);
+        let ca_expected = ((age_gap.min(1.0) * 12.0 + f64::from(ca)) as u16).min(pa);
+        let pa_expected = ((age_gap.min(3.0) * 12.0 + f64::from(ca)) as u16).min(pa);
         Self {
             addr,
             name,
@@ -96,14 +98,6 @@ pub(crate) fn sort_players(players: &mut [Player]) {
             .then_with(|| b.pa_expected.cmp(&a.pa_expected))
             .then_with(|| a.name.cmp(&b.name))
     });
-}
-
-/// 按年龄和当前 CA 计算预期 CA 与预期 PA。
-fn expected_values(ca: u16, pa: u16, age: f64) -> (u16, u16) {
-    let age_gap = (AGE_100 - age).max(0.0);
-    let ca_expected = ((age_gap.min(1.0) * 12.0 + f64::from(ca)) as u16).min(pa);
-    let pa_expected = ((age_gap.min(3.0) * 12.0 + f64::from(ca)) as u16).min(pa);
-    (ca_expected, pa_expected)
 }
 
 // 上游源码内部使用 `crate::fields` 等路径，这里重导出对应模块供 crate 根再导出。
