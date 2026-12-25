@@ -2,9 +2,16 @@
 
 use time::{Date, Month};
 
-use super::{calendar_date, decimal_age, read_positions};
+use super::{calendar_date, decimal_age, read_positions, read_u16};
 use crate::game::offsets::{PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, POSITIONS};
 use crate::game_date::GameDate;
+
+#[test]
+fn read_u16_decodes_little_endian_from_buffer() {
+    let bytes = [0x34, 0x12, 0xFF];
+    assert_eq!(read_u16(&bytes, 0), 0x1234);
+    assert_eq!(read_u16(&bytes, 1), 0xFF12);
+}
 
 #[test]
 fn positions_keep_familiar_and_sort_descending() {

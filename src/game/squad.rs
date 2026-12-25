@@ -78,17 +78,15 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
         .get(attribute_start..attribute_start + attribute_len)
         .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少能力与位置字段"))?;
     let attribute_at = |offset: u64| (offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
-    let ca_at = attribute_at(offsets::CA_OFFSET);
-    let ca = u16::from_le_bytes([attributes[ca_at], attributes[ca_at + 1]]);
-    let pa_at = attribute_at(offsets::PA_OFFSET);
-    let pa = u16::from_le_bytes([attributes[pa_at], attributes[pa_at + 1]]);
+    let ca = read_u16(attributes, attribute_at(offsets::CA_OFFSET));
+    let pa = read_u16(attributes, attribute_at(offsets::PA_OFFSET));
     let positions = read_positions(attributes);
     let dob_start = offsets::DOB_OFFSET as usize;
     let dob = raw
         .get(dob_start..dob_start + 4)
         .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少生日"))?;
-    let dob_day = u16::from_le_bytes([dob[0], dob[1]]) & 0x1FF;
-    let dob_year = u16::from_le_bytes([dob[2], dob[3]]);
+    let dob_day = read_u16(dob, 0) & 0x1FF;
+    let dob_year = read_u16(dob, 2);
     let dob = calendar_date(GameDate {
         day: dob_day,
         year: dob_year,
@@ -104,6 +102,11 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
         pa,
         age,
     }))
+}
+
+/// 从已读取的字节缓冲区指定偏移解析小端 u16。
+fn read_u16(bytes: &[u8], offset: usize) -> u16 {
+    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 
 /// 从连续区间解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
