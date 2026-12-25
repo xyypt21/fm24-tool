@@ -41,6 +41,7 @@
               <th>CA</th>
               <th>PA</th>
               <th>CA 上限</th>
+              <th>预期 CA</th>
               <th>预期 PA</th>
             </tr>
           </thead>
@@ -59,7 +60,7 @@
       bodyEl.replaceChildren();
       for (const p of players) {
         const row = bodyEl.insertRow();
-        for (const text of [p.name, p.positions.join(" / "), p.age.toFixed(1), p.ca, p.pa, p.ca_limit, p.pa_expected]) {
+        for (const text of [p.name, p.positions.join(" / "), p.age.toFixed(1), p.ca, p.pa, p.ca_limit, p.ca_expected, p.pa_expected]) {
           row.insertCell().textContent = text;
         }
       }

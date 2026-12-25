@@ -28,14 +28,25 @@ fn ca_limit_truncates_percentages() {
 }
 
 #[test]
-fn pa_expected_projects_monthly_growth_until_24() {
+fn pa_expected_projects_monthly_growth_up_to_three_years() {
     assert_eq!(player(100, 200, 24.0).pa_expected, 100);
     assert_eq!(player(100, 200, 30.0).pa_expected, 100);
     assert_eq!(player(100, 200, 23.9).pa_expected, 101);
     assert_eq!(player(100, 200, 22.0).pa_expected, 124);
-    assert_eq!(player(50, 200, 17.9).pa_expected, 123);
+    assert_eq!(player(100, 200, 20.0).pa_expected, 136);
+    assert_eq!(player(50, 200, 17.9).pa_expected, 86);
     assert_eq!(player(100, 100, 22.0).pa_expected, 100);
     assert_eq!(player(50, 60, 17.9).pa_expected, 60);
+}
+
+#[test]
+fn ca_expected_raises_ca_by_at_most_one() {
+    assert_eq!(player(100, 200, 24.0).ca_expected, 100);
+    assert_eq!(player(100, 200, 30.0).ca_expected, 100);
+    assert_eq!(player(100, 200, 23.9).ca_expected, 100);
+    assert_eq!(player(100, 200, 22.0).ca_expected, 101);
+    assert_eq!(player(50, 200, 17.9).ca_expected, 51);
+    assert_eq!(player(100, 100, 22.0).ca_expected, 100);
 }
 
 #[test]
