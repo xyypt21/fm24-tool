@@ -59,7 +59,7 @@ pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
 }
 
 /// 原位保留下个月 CA 会按年龄上限提升的球员。
-pub(crate) fn retain_growable(players: &mut Vec<Player>) {
+pub(crate) fn retain_ca_growable_players(players: &mut Vec<Player>) {
     players.retain(|player| {
         player
             .ca
