@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release --locked --color never
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm24-tool-${{ github.ref_name }}-windows-x64
+          path: target/release/fm24-tool.exe
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $asset = "fm24-tool-${{ github.ref_name }}-windows-x64.exe"
+          Copy-Item target/release/fm24-tool.exe $asset
+          gh release create "${{ github.ref_name }}" $asset --title "${{ github.ref_name }}" --generate-notes
