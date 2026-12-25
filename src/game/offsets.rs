@@ -32,7 +32,7 @@ pub(crate) const VIRTUAL_PLAYER_VTABLE: u64 = 0x5C7D028;
 pub(crate) const PLAYER_COACH_SHIFT: u64 = 0xF0;
 /// 读取单个球员结构体时的字节长度（pool stride）。
 pub(crate) const PLAYER_STRUCT_SIZE: u64 = 0x3E8;
-/// 球员部分不随人员信息块后移，以下偏移相对球员对象起点；从带 `shift` 的 `raw` 读取时需减去 shift。
+/// 球员部分不随人员信息块后移，以下偏移相对球员对象起点。
 /// 球员能力值字段偏移。
 pub(crate) const CA_OFFSET: u64 = 0x0200;
 pub(crate) const PA_OFFSET: u64 = 0x0202;
@@ -59,7 +59,7 @@ pub(crate) const POSITIONS: [(&str, u64); 15] = [
 pub(crate) const PLAYER_ATTRIBUTES_BEGIN: u64 = CA_OFFSET;
 pub(crate) const PLAYER_ATTRIBUTES_END: u64 = POSITIONS[POSITIONS.len() - 1].1 + 1;
 
-/// 人员信息块字段偏移；块起点已包含 shift，读取时无需再减 shift。
+/// 人员信息块字段偏移；从按 shift 切出的人员信息块切片读取。
 pub(crate) const DOB_OFFSET: u64 = 0x02BC;
 
 #[cfg(test)]
