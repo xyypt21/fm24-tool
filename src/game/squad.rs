@@ -63,7 +63,7 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let raw = read_bytes(fm, addr + shift, offsets::PLAYER_STRUCT_SIZE as usize)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
-    let (ca, pa, positions) = read_attributes(&raw, shift);
+    let (ca, pa, positions) = read_ability_and_positions(&raw, shift);
     let dob =
         read_birth_date(&raw).map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
@@ -90,13 +90,13 @@ fn read_player_shift(fm: &FmProcess, addr: u64) -> Result<Option<u64>> {
 }
 
 /// 解析球员部分字段（CA、PA 与位置熟悉度）；这些字段不随人员信息块后移，需减去 shift。
-fn read_attributes(raw: &[u8], shift: u64) -> (u16, u16, Vec<String>) {
+fn read_ability_and_positions(raw: &[u8], shift: u64) -> (u16, u16, Vec<String>) {
     let at = |offset: u64| (offset - shift) as usize;
     let decode_u16 = |offset: usize| u16::from_le_bytes([raw[offset], raw[offset + 1]]);
     let ca = decode_u16(at(offsets::CA_OFFSET));
     let pa = decode_u16(at(offsets::PA_OFFSET));
-    let attributes = &raw[at(offsets::PLAYER_ATTRIBUTES_BEGIN)..at(offsets::PLAYER_ATTRIBUTES_END)];
-    (ca, pa, read_positions(attributes))
+    let window = &raw[at(offsets::PLAYER_ATTRIBUTES_BEGIN)..at(offsets::PLAYER_ATTRIBUTES_END)];
+    (ca, pa, read_positions(window))
 }
 
 /// 解析人员信息块内的生日并换算为公历日期；偏移已相对后移后的读取起点。
@@ -110,10 +110,12 @@ fn read_birth_date(raw: &[u8]) -> Result<Date> {
 }
 
 /// 从属性窗口解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
-fn read_positions(attributes: &[u8]) -> Vec<String> {
+///
+/// 输入必须从 `PLAYER_ATTRIBUTES_BEGIN` 开始，长度至少覆盖 `PLAYER_ATTRIBUTES_END`。
+fn read_positions(window: &[u8]) -> Vec<String> {
     let mut positions = Vec::new();
     for (index, &(label, offset)) in offsets::POSITIONS.iter().enumerate() {
-        let familiarity = attributes[(offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize];
+        let familiarity = window[(offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize];
         if familiarity >= 15 {
             positions.push((familiarity, index, label));
         }
