@@ -14,11 +14,9 @@ const AGE_90: f64 = 22.0;
 /// 22-24 岁时 CA 上限为 PA；达到 24 岁后 CA 不再增长。
 const AGE_100: f64 = 24.0;
 
-pub(crate) use lineup::{LineupColumn, build_lineup};
-pub(crate) use session::Session;
+pub(crate) use session::{LineupColumn, Session};
 
 mod growth;
-mod lineup;
 mod memory;
 mod offsets;
 mod session;

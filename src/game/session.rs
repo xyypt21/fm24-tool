@@ -2,6 +2,7 @@
 
 use anyhow::{Result, anyhow, bail};
 use log::info;
+use serde::Serialize;
 use time::Date;
 
 use super::Player;
@@ -12,6 +13,26 @@ use super::squad;
 use crate::fields::resolve_sub_ptr;
 use crate::game_version::{GameBuild, GameVersion};
 use crate::process::FmProcess;
+
+/// 阵型位置及该位置的首发人数。
+const LINEUP_POSITIONS: [(&str, usize); 9] = [
+    ("GK", 1),
+    ("DL", 1),
+    ("DC", 2),
+    ("DR", 1),
+    ("DM", 2),
+    ("AML", 1),
+    ("AMC", 1),
+    ("AMR", 1),
+    ("ST", 1),
+];
+
+/// 单个位置的候选球员，按先预期 CA、后预期 PA 的顺序排列。
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct LineupColumn {
+    pub(crate) position: String,
+    pub(crate) players: Vec<String>,
+}
 
 /// 与运行中的 FM24 建立的读取会话。
 pub(crate) struct Session {
@@ -37,12 +58,12 @@ impl Session {
         })
     }
 
-    /// 复用已附加的进程读取人类主教练所控俱乐部名称及可提升 CA 的球员；月份推进时提升球员 CA，
-    /// 检测到读档时只重置月份基准，等新档进入下个月才提升。
+    /// 复用已附加的进程读取人类主教练所控俱乐部名称、候选阵容及可提升 CA 的球员；
+    /// 月份推进时提升球员 CA，检测到读档时只重置月份基准，等新档进入下个月才提升。
     ///
     /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
-    pub(crate) fn read_club(&mut self) -> Result<(String, Vec<Player>)> {
+    pub(crate) fn read_club(&mut self) -> Result<(String, Vec<LineupColumn>, Vec<Player>)> {
         let fm = &self.fm;
         let root = fm.gp_base + offsets::MANAGER_ROOT;
         let container = read_u64(fm, root)?;
@@ -96,8 +117,51 @@ impl Session {
             }
         }
         self.last_game_date = game_date;
-        Ok((name, growable_players))
+        let lineup = build_lineup(&growable_players);
+        Ok((name, lineup, growable_players))
     }
+}
+
+/// 按位置从可提升球员中挑选候选阵容；同一球员可出现在多个位置。
+///
+/// 阵型包含 11 个位置：1GK、1DL、2DC、1DR、2DM、1AML、1AMC、1AMR、1ST。
+/// 门将固定 2 个空位，其他位置空位数为人数 * 2 + 2；
+/// 每个位置先按预期 CA 挑选“空位数 - 1”人，再从未选中球员中选预期 PA 最高的人。
+fn build_lineup(players: &[Player]) -> Vec<LineupColumn> {
+    LINEUP_POSITIONS
+        .iter()
+        .map(|&(position, count)| {
+            let slots = if position == "GK" { 2 } else { count * 2 + 2 };
+            let mut candidates: Vec<&Player> = players
+                .iter()
+                .filter(|player| player.positions.iter().any(|p| p == position))
+                .collect();
+            candidates.sort_by(|a, b| {
+                b.ca_expected
+                    .cmp(&a.ca_expected)
+                    .then_with(|| b.pa_expected.cmp(&a.pa_expected))
+                    .then_with(|| a.name.cmp(&b.name))
+            });
+            let split = candidates.len().min(slots - 1);
+            let rest = candidates.split_off(split);
+            let mut picked: Vec<String> = candidates
+                .into_iter()
+                .map(|player| player.name.clone())
+                .collect();
+            if let Some(best_pa) = rest.into_iter().max_by(|a, b| {
+                a.pa_expected
+                    .cmp(&b.pa_expected)
+                    .then_with(|| a.ca_expected.cmp(&b.ca_expected))
+                    .then_with(|| b.name.cmp(&a.name))
+            }) {
+                picked.push(best_pa.name.clone());
+            }
+            LineupColumn {
+                position: position.to_string(),
+                players: picked,
+            }
+        })
+        .collect()
 }
 
 /// 仅接受上游已记录并校验过指纹的 FM24 Epic 构建。
