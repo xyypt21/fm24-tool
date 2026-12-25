@@ -1,6 +1,6 @@
 //! 阵容挑选的测试。
 
-use super::{LineupDeficit, LineupPlayer, build_lineup, lineup_deficits};
+use super::{LineupDeficit, LineupPlayer, build_lineup, find_sell_players, lineup_deficits};
 use crate::game::Player;
 
 fn player(name: &str, ca: u16, pa: u16, age: f64, positions: &[&str]) -> Player {
@@ -173,4 +173,44 @@ fn zero_deficits_are_omitted() {
     let (threshold, deficits) = lineup_deficits(&[entry(1, "GK1", 100), entry(2, "GK2", 100)]);
     assert_eq!(threshold, 100);
     assert!(deficits.is_empty());
+}
+
+fn roster(addr: u64, name: &str, value: u16, age: f64) -> Player {
+    Player::new(addr, name.to_string(), Vec::new(), value, value, age)
+}
+
+#[test]
+fn sell_players_respect_age_lineup_and_threshold() {
+    let players = vec![
+        roster(1, "老龄未入阵", 100, 24.0),
+        roster(2, "老龄入阵", 100, 24.0),
+        roster(3, "临界预期PA", 50, 23.0),
+        roster(4, "低预期PA未入阵", 49, 23.0),
+        roster(5, "低预期PA入阵", 49, 22.0),
+        roster(6, "临界年龄低预期PA未入阵", 40, 22.0),
+        roster(7, "临界年龄低预期PA入阵", 40, 22.0),
+        roster(8, "年轻低预期PA", 10, 21.9),
+    ];
+    let lineup = vec![
+        LineupPlayer {
+            position: "GK1".to_string(),
+            player: players[1].clone(),
+        },
+        LineupPlayer {
+            position: "DC1".to_string(),
+            player: players[4].clone(),
+        },
+        LineupPlayer {
+            position: "DC2".to_string(),
+            player: players[6].clone(),
+        },
+    ];
+    let names: Vec<_> = find_sell_players(&players, &lineup, 50)
+        .into_iter()
+        .map(|player| player.name)
+        .collect();
+    assert_eq!(
+        names,
+        ["老龄未入阵", "低预期PA未入阵", "临界年龄低预期PA未入阵"]
+    );
 }

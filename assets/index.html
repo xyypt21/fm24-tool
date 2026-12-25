@@ -28,6 +28,10 @@
       max-height: 50vh;
       overflow: auto;
     }
+    #sell-wrap {
+      max-height: 40vh;
+      overflow: auto;
+    }
     #players-wrap {
       max-height: 70vh;
       overflow: auto;
@@ -74,6 +78,26 @@
         </table>
       </div>
     </article>
+    <article id="sell-section" hidden>
+      <h2>待卖球员</h2>
+      <div id="sell-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>姓名</th>
+              <th>位置</th>
+              <th>年龄</th>
+              <th>CA</th>
+              <th>PA</th>
+              <th>CA 上限</th>
+              <th>预期 CA</th>
+              <th>预期 PA</th>
+            </tr>
+          </thead>
+          <tbody id="sell-body"></tbody>
+        </table>
+      </div>
+    </article>
     <article id="players-section" hidden>
       <h2>可提升球员</h2>
       <div id="players-wrap" class="overflow-auto">
@@ -102,8 +126,10 @@
     const deficitsTitleEl = document.getElementById("deficits-title");
     const deficitsBodyEl = document.getElementById("deficits-body");
     const lineupSectionEl = document.getElementById("lineup-section");
+    const sellSectionEl = document.getElementById("sell-section");
     const playersSectionEl = document.getElementById("players-section");
     const lineupBodyEl = document.getElementById("lineup-body");
+    const sellBodyEl = document.getElementById("sell-body");
     const bodyEl = document.getElementById("players-body");
 
     function renderDeficits(deficits, threshold) {
@@ -129,6 +155,17 @@
       lineupSectionEl.hidden = false;
     }
 
+    function renderSellPlayers(players) {
+      sellBodyEl.replaceChildren();
+      for (const p of players) {
+        const row = sellBodyEl.insertRow();
+        for (const text of [p.name, p.positions.join(" / "), p.age.toFixed(1), p.ca, p.pa, p.ca_limit, p.ca_expected, p.pa_expected]) {
+          row.insertCell().textContent = text;
+        }
+      }
+      sellSectionEl.hidden = false;
+    }
+
     function renderPlayers(players) {
       bodyEl.replaceChildren();
       for (const p of players) {
@@ -150,18 +187,21 @@
           statusEl.textContent = "已连接游戏";
           renderDeficits(data.deficits, data.deficit_threshold);
           renderLineup(data.lineup);
+          renderSellPlayers(data.sell_players);
           renderPlayers(data.players);
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
           statusEl.textContent = data.error;
           deficitsSectionEl.hidden = true;
           lineupSectionEl.hidden = true;
+          sellSectionEl.hidden = true;
           playersSectionEl.hidden = true;
         } else {
           nameEl.textContent = "加载中…";
           statusEl.textContent = "";
           deficitsSectionEl.hidden = true;
           lineupSectionEl.hidden = true;
+          sellSectionEl.hidden = true;
           playersSectionEl.hidden = true;
         }
       } catch (error) {
@@ -169,6 +209,7 @@
         statusEl.textContent = String(error);
         deficitsSectionEl.hidden = true;
         lineupSectionEl.hidden = true;
+        sellSectionEl.hidden = true;
         playersSectionEl.hidden = true;
       }
     }

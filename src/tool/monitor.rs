@@ -20,13 +20,14 @@ pub(crate) enum SnapshotState {
     /// 尚未完成首次读取。
     #[default]
     Loading,
-    /// 读取成功，包含所控俱乐部全名、全部球员人数、候选阵容、差值统计及阈值与仍可提升 CA 的球员。
+    /// 读取成功，包含所控俱乐部全名、全部球员人数、候选阵容、差值统计及阈值、待卖球员与仍可提升 CA 的球员。
     Ready {
         club_name: String,
         player_count: usize,
         lineup: Vec<LineupPlayer>,
         deficit_threshold: u16,
         deficits: Vec<LineupDeficit>,
+        sell_players: Vec<Player>,
         players: Vec<Player>,
     },
     /// 读取失败，包含最近一次错误信息。
@@ -47,6 +48,7 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
                     lineup: data.lineup,
                     deficit_threshold: data.deficit_threshold,
                     deficits: data.deficits,
+                    sell_players: data.sell_players,
                     players: data.players,
                 },
                 Err(error) => SnapshotState::Failed {
