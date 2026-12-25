@@ -67,21 +67,19 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let raw = read_bytes(fm, addr + shift, offsets::PLAYER_STRUCT_SIZE as usize)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
-    // 球员部分（CA/PA、位置）不随人员信息块后移，先从 `raw` 切出属性窗口再解析。
-    let attributes_start = (offsets::PLAYER_ATTRIBUTES_BEGIN - shift) as usize;
-    let attributes_end = (offsets::PLAYER_ATTRIBUTES_END - shift) as usize;
-    let attributes = &raw[attributes_start..attributes_end];
-    let read_u16 = |offset: u64| {
-        let at = (offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
-        u16::from_le_bytes([attributes[at], attributes[at + 1]])
-    };
-    let ca = read_u16(offsets::CA_OFFSET);
-    let pa = read_u16(offsets::PA_OFFSET);
+    // 球员部分（CA/PA、位置）不随人员信息块后移，位于 `raw` 中的偏移需减去 shift。
+    let raw_offset = |offset: u64| (offset - shift) as usize;
+    let decode_u16 = |offset: usize| u16::from_le_bytes([raw[offset], raw[offset + 1]]);
+    let ca = decode_u16(raw_offset(offsets::CA_OFFSET));
+    let pa = decode_u16(raw_offset(offsets::PA_OFFSET));
+    let attributes = &raw
+        [raw_offset(offsets::PLAYER_ATTRIBUTES_BEGIN)..raw_offset(offsets::PLAYER_ATTRIBUTES_END)];
     let positions = read_positions(attributes);
+    // 生日位于人员信息块内，偏移已包含 shift，无需再回退。
     let dob_at = offsets::DOB_OFFSET as usize;
     let dob = calendar_date(GameDate {
-        day: u16::from_le_bytes([raw[dob_at], raw[dob_at + 1]]) & 0x1FF,
-        year: u16::from_le_bytes([raw[dob_at + 2], raw[dob_at + 3]]),
+        day: decode_u16(dob_at) & 0x1FF,
+        year: decode_u16(dob_at + 2),
     })
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
