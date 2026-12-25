@@ -67,7 +67,7 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     } else {
         bail!("球员 0x{addr:X} 的类别未识别：vtable=0x{vtable:X}");
     };
-    let raw = read_bytes(fm, addr + shift, fm.schemas().player_struct_size)
+    let raw = read_bytes(fm, addr + shift, offsets::PLAYER_STRUCT_SIZE as usize)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
     // 球员部分（CA/PA、位置）不后移，一次读取整个连续区间再解析。

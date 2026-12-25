@@ -1,8 +1,8 @@
 //! 全部内存偏移来源。
 //!
 //! 固定常量来自实机内存确认；`c_full_name`、`p_ca`、`p_pa`、`p_dob`、
-//! `HUMAN_MANAGER_SHIFT` 与位置字段需与上游 FM24 schema 保持一致，
-//! 由 `tests.rs` 校验。
+//! `HUMAN_MANAGER_SHIFT`、`player_struct_size` 与位置字段需与上游 FM24 schema
+//! 保持一致，由 `tests.rs` 校验。
 
 /// fm.exe 模块相对偏移：指向人类主教练容器对象。
 pub(crate) const MANAGER_ROOT: u64 = 0x6365118;
@@ -30,6 +30,8 @@ pub(crate) const PLAYER_COACH_VTABLE: u64 = 0x5C7E798;
 pub(crate) const VIRTUAL_PLAYER_VTABLE: u64 = 0x5C7D028;
 /// 球员兼职员人员信息块相对普通球员的后移量；球员部分（CA/PA 等）不后移。
 pub(crate) const PLAYER_COACH_SHIFT: u64 = 0xF0;
+/// 读取单个球员结构体时的字节长度（pool stride）。
+pub(crate) const PLAYER_STRUCT_SIZE: u64 = 0x3E8;
 /// 球员能力值与生日字段偏移。
 pub(crate) const CA_OFFSET: u64 = 0x0200;
 pub(crate) const PA_OFFSET: u64 = 0x0202;

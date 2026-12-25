@@ -5,12 +5,13 @@ use crate::fields::{Category, Entity};
 
 use super::{
     CA_OFFSET, CLUB_NAME_OFFSET, DOB_OFFSET, HUMAN_MANAGER_SHIFT, PA_OFFSET,
-    PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, POSITIONS,
+    PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, PLAYER_STRUCT_SIZE, POSITIONS,
 };
 
 #[test]
 fn schema_offsets_match_fm24_layout() {
     assert_eq!(HUMAN_MANAGER_SHIFT, FM24.human_manager_shift as u64);
+    assert_eq!(PLAYER_STRUCT_SIZE, FM24.player_struct_size as u64);
     assert_eq!(
         CLUB_NAME_OFFSET,
         FM24.offset_of("c_full_name").expect("c_full_name 已映射") as u64
