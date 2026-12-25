@@ -70,6 +70,17 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let player_raw = &raw[..size];
     let person_raw = &raw[shift..shift + size];
+    parse_player(fm, addr, player_raw, person_raw, today).map(Some)
+}
+
+/// 从球员部分与人员信息块解析球员字段。
+fn parse_player(
+    fm: &FmProcess,
+    addr: u64,
+    player_raw: &[u8],
+    person_raw: &[u8],
+    today: Date,
+) -> Result<Player> {
     let name =
         read_player_name(fm, person_raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
     let player_u16 =
@@ -89,14 +100,14 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
         .map_err(|error| anyhow!("球员 0x{addr:X} 年龄计算失败：{error}"))?;
-    Ok(Some(Player {
+    Ok(Player {
         addr,
         name,
         positions,
         ca,
         pa,
         age,
-    }))
+    })
 }
 
 /// 从属性窗口解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
