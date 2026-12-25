@@ -60,15 +60,7 @@ fn month_advanced_only_by_one() {
 
 #[test]
 fn growable_players_respect_age_limit() {
-    let player = |ca, pa, age| Player {
-        addr: 0,
-        name: "测试球员".to_string(),
-        positions: Vec::new(),
-        ca,
-        ca_limit: Player::ca_limit_for(age, ca, pa),
-        pa,
-        age,
-    };
+    let player = |ca, pa, age| Player::new(0, "测试球员".to_string(), Vec::new(), ca, pa, age);
     let players = vec![
         player(69, 100, 17.9),
         player(70, 100, 17.9),

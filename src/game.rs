@@ -31,15 +31,32 @@ pub(crate) struct Player {
 }
 
 impl Player {
-    /// 按年龄计算 CA 上限：低于 18 岁为 PA 的 70%，18-20 岁为 80%，
-    /// 20-22 岁为 90%，22-24 岁为 PA，24 岁及以上为当前 CA（不再增长）；百分比向下截断。
-    pub(crate) fn ca_limit_for(age: f64, ca: u16, pa: u16) -> u16 {
-        match age {
+    /// 构造球员，并按年龄计算 CA 上限：低于 18 岁为 PA 的 70%，
+    /// 18-20 岁为 80%，20-22 岁为 90%，22-24 岁为 PA，
+    /// 24 岁及以上为当前 CA（不再增长）；百分比向下截断。
+    pub(crate) fn new(
+        addr: u64,
+        name: String,
+        positions: Vec<String>,
+        ca: u16,
+        pa: u16,
+        age: f64,
+    ) -> Self {
+        let ca_limit = match age {
             age if age >= 24.0 => ca,
             age if age >= 22.0 => pa,
             age if age >= 20.0 => (u32::from(pa) * 90 / 100) as u16,
             age if age >= 18.0 => (u32::from(pa) * 80 / 100) as u16,
             _ => (u32::from(pa) * 70 / 100) as u16,
+        };
+        Self {
+            addr,
+            name,
+            positions,
+            ca,
+            ca_limit,
+            pa,
+            age,
         }
     }
 

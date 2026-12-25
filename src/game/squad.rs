@@ -100,16 +100,7 @@ fn parse_player(
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
         .map_err(|error| anyhow!("球员 0x{addr:X} 年龄计算失败：{error}"))?;
-    let ca_limit = Player::ca_limit_for(age, ca, pa);
-    Ok(Player {
-        addr,
-        name,
-        positions,
-        ca,
-        ca_limit,
-        pa,
-        age,
-    })
+    Ok(Player::new(addr, name, positions, ca, pa, age))
 }
 
 /// 从属性窗口解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
