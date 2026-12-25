@@ -20,7 +20,7 @@ pub(crate) enum SnapshotState {
     /// 尚未完成首次读取。
     #[default]
     Loading,
-    /// 读取成功，包含所控俱乐部全名与全部球员。
+    /// 读取成功，包含所控俱乐部全名与仍可提升 CA 的球员。
     Ready {
         club_name: String,
         players: Vec<Player>,
@@ -37,10 +37,13 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
         let mut session = None;
         loop {
             let snapshot = match read_with_session(&mut session) {
-                Ok(club) => SnapshotState::Ready {
-                    club_name: club.name,
-                    players: club.players,
-                },
+                Ok(mut club) => {
+                    club.players.retain(Player::will_raise_ca);
+                    SnapshotState::Ready {
+                        club_name: club.name,
+                        players: club.players,
+                    }
+                }
                 Err(error) => SnapshotState::Failed {
                     error: format!("{error:#}"),
                 },

@@ -75,16 +75,19 @@ pub(crate) fn calculate_ca_limit(age: f64, ca: u16, pa: u16) -> u16 {
     ((u32::from(pa) * percent) / 100) as u16
 }
 
+/// 返回 CA +1 后不超过年龄对应上限时的下一 CA；不能提升时返回 `None`。
+pub(crate) fn next_ca(player: &Player) -> Option<u16> {
+    let ca = player.ca.checked_add(1)?;
+    (ca <= calculate_ca_limit(player.age, player.ca, player.pa)).then_some(ca)
+}
+
 /// 将 CA 提升 1 后不超过年龄对应上限的球员提升 1，写回游戏内存并回读校验，返回提升人数。
 pub(crate) fn raise_players_ca(fm: &FmProcess, players: &mut [Player]) -> Result<usize> {
     let mut raised = 0;
     for player in players.iter_mut() {
-        let Some(ca) = player.ca.checked_add(1) else {
+        let Some(ca) = next_ca(player) else {
             continue;
         };
-        if ca > calculate_ca_limit(player.age, player.ca, player.pa) {
-            continue;
-        }
         let addr = player.addr + offsets::CA_OFFSET;
         let describe_failure = |action: &str| {
             format!(

@@ -2,7 +2,8 @@
 
 use time::{Date, Month};
 
-use super::{Progress, calculate_ca_limit, check_progress};
+use super::{Progress, calculate_ca_limit, check_progress, next_ca};
+use crate::game::Player;
 
 fn date(year: i32, month: u8, day: u8) -> Date {
     Date::from_calendar_date(year, Month::try_from(month).unwrap(), day).unwrap()
@@ -76,4 +77,24 @@ fn ca_limit_truncates_percentages() {
     assert_eq!(calculate_ca_limit(20.0, 100, 198), 178);
     assert_eq!(calculate_ca_limit(18.0, 100, 199), 159);
     assert_eq!(calculate_ca_limit(17.9, 100, 199), 139);
+}
+
+#[test]
+fn next_ca_respects_age_limit() {
+    let player = |ca, pa, age| Player {
+        addr: 0,
+        name: "测试球员".to_string(),
+        positions: Vec::new(),
+        ca,
+        pa,
+        age,
+    };
+    assert_eq!(next_ca(&player(69, 100, 17.9)), Some(70));
+    assert_eq!(next_ca(&player(70, 100, 17.9)), None);
+    assert_eq!(next_ca(&player(79, 100, 18.0)), Some(80));
+    assert_eq!(next_ca(&player(80, 100, 18.0)), None);
+    assert_eq!(next_ca(&player(99, 100, 22.0)), Some(100));
+    assert_eq!(next_ca(&player(100, 100, 22.0)), None);
+    assert_eq!(next_ca(&player(50, 100, 24.0)), None);
+    assert_eq!(next_ca(&player(150, 100, 30.0)), None);
 }
