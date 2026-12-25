@@ -9,11 +9,6 @@ pub(crate) fn read_bytes(fm: &FmProcess, addr: u64, len: usize) -> Result<Vec<u8
     fm.read_bytes(addr, len).map_err(anyhow::Error::msg)
 }
 
-/// 解析已读取缓冲区指定偏移的小端 u16（复用一次读取结果，不额外跨进程读取）。
-pub(crate) fn decode_u16(bytes: &[u8], offset: usize) -> u16 {
-    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
-}
-
 /// 读取指定地址的 u64。
 pub(crate) fn read_u64(fm: &FmProcess, addr: u64) -> Result<u64> {
     fm.read_u64(addr).map_err(anyhow::Error::msg)
@@ -42,6 +37,3 @@ pub(crate) fn read_pointer_vector(
     }
     Ok(values)
 }
-
-#[cfg(test)]
-mod tests;

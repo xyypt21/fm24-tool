@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 use time::Date;
 
-use super::memory::{decode_u16, read_bytes, read_pointer_vector, read_u64};
+use super::memory::{read_bytes, read_pointer_vector, read_u64};
 use super::offsets;
 use super::{Player, sort_players};
 use crate::game_date::GameDate;
@@ -88,6 +88,11 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
         pa,
         age,
     }))
+}
+
+/// 解析已读取缓冲区指定偏移的小端 u16（复用一次读取结果，不额外跨进程读取）。
+fn decode_u16(bytes: &[u8], offset: usize) -> u16 {
+    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 
 /// 从已读取的球员结构体解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
