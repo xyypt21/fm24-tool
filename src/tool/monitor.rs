@@ -37,9 +37,9 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
         let mut session = None;
         loop {
             let snapshot = match read_with_session(&mut session) {
-                Ok(Club { name, players }) => SnapshotState::Ready {
-                    club_name: name,
-                    players,
+                Ok(club) => SnapshotState::Ready {
+                    club_name: club.name,
+                    players: club.players,
                 },
                 Err(error) => SnapshotState::Failed {
                     error: format!("{error:#}"),
