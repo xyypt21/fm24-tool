@@ -82,12 +82,6 @@ impl Player {
         }
     }
 
-    /// 更新 CA，并同步重新计算依赖 CA 的预期 CA 与预期 PA。
-    pub(crate) fn set_ca(&mut self, ca: u16) {
-        self.ca = ca;
-        (self.ca_expected, self.pa_expected) = expected_values(ca, self.pa, self.age);
-    }
-
     /// 下个月 CA 是否会按年龄上限提升。
     pub(crate) fn can_grow_ca(&self) -> bool {
         self.ca.checked_add(1).is_some_and(|ca| ca <= self.ca_limit)
