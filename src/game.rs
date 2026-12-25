@@ -17,8 +17,16 @@ const AGE_100: f64 = 24.0;
 pub(crate) use lineup::{LineupDeficit, LineupPlayer};
 pub(crate) use session::Session;
 
-/// 会话读取结果：俱乐部全名、候选阵容、位置差值统计、可提升球员。
-pub(crate) type ClubData = (String, Vec<LineupPlayer>, Vec<LineupDeficit>, Vec<Player>);
+/// 会话读取结果：俱乐部全名、全部球员人数、候选阵容、位置差值统计及阈值、可提升球员。
+#[derive(Debug)]
+pub(crate) struct ClubData {
+    pub(crate) club_name: String,
+    pub(crate) player_count: usize,
+    pub(crate) lineup: Vec<LineupPlayer>,
+    pub(crate) deficit_threshold: u16,
+    pub(crate) deficits: Vec<LineupDeficit>,
+    pub(crate) players: Vec<Player>,
+}
 
 mod growth;
 mod lineup;

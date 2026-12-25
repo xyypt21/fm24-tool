@@ -75,8 +75,9 @@ impl Session {
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
         let players = squad::read_players(fm, club, game_date)?;
+        let player_count = players.len();
         let lineup = build_lineup(&players);
-        let deficits = lineup_deficits(&lineup);
+        let (deficit_threshold, deficits) = lineup_deficits(&lineup);
         let mut growable_players: Vec<Player> =
             players.into_iter().filter(Player::can_grow_ca).collect();
         let save = read_save_mark(fm)?;
@@ -101,7 +102,14 @@ impl Session {
             }
         }
         self.last_game_date = game_date;
-        Ok((name, lineup, deficits, growable_players))
+        Ok(ClubData {
+            club_name: name,
+            player_count,
+            lineup,
+            deficit_threshold,
+            deficits,
+            players: growable_players,
+        })
     }
 }
 

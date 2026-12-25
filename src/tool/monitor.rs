@@ -20,10 +20,12 @@ pub(crate) enum SnapshotState {
     /// 尚未完成首次读取。
     #[default]
     Loading,
-    /// 读取成功，包含所控俱乐部全名、候选阵容与仍可提升 CA 的球员。
+    /// 读取成功，包含所控俱乐部全名、全部球员人数、候选阵容、差值统计及阈值与仍可提升 CA 的球员。
     Ready {
         club_name: String,
+        player_count: usize,
         lineup: Vec<LineupPlayer>,
+        deficit_threshold: u16,
         deficits: Vec<LineupDeficit>,
         players: Vec<Player>,
     },
@@ -39,11 +41,13 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
         let mut session = None;
         loop {
             let snapshot = match read_with_session(&mut session) {
-                Ok((club_name, lineup, deficits, players)) => SnapshotState::Ready {
-                    club_name,
-                    lineup,
-                    deficits,
-                    players,
+                Ok(data) => SnapshotState::Ready {
+                    club_name: data.club_name,
+                    player_count: data.player_count,
+                    lineup: data.lineup,
+                    deficit_threshold: data.deficit_threshold,
+                    deficits: data.deficits,
+                    players: data.players,
                 },
                 Err(error) => SnapshotState::Failed {
                     error: format!("{error:#}"),

@@ -43,7 +43,7 @@
       </header>
     </article>
     <article id="deficits-section" hidden>
-      <h2>位置预期 PA 差值</h2>
+      <h2 id="deficits-title">买人位置</h2>
       <table>
         <thead>
           <tr>
@@ -99,13 +99,14 @@
     const nameEl = document.getElementById("club-name");
     const statusEl = document.getElementById("status");
     const deficitsSectionEl = document.getElementById("deficits-section");
+    const deficitsTitleEl = document.getElementById("deficits-title");
     const deficitsBodyEl = document.getElementById("deficits-body");
     const lineupSectionEl = document.getElementById("lineup-section");
     const playersSectionEl = document.getElementById("players-section");
     const lineupBodyEl = document.getElementById("lineup-body");
     const bodyEl = document.getElementById("players-body");
 
-    function renderDeficits(deficits) {
+    function renderDeficits(deficits, threshold) {
       deficitsBodyEl.replaceChildren();
       for (const d of deficits) {
         const row = deficitsBodyEl.insertRow();
@@ -113,6 +114,7 @@
           row.insertCell().textContent = text;
         }
       }
+      deficitsTitleEl.textContent = `买人位置（预期 PA 阈值：${threshold}）`;
       deficitsSectionEl.hidden = deficits.length === 0;
     }
 
@@ -144,9 +146,9 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         if (data.state === "ready") {
-          nameEl.textContent = `${data.club_name}（${data.players.length} 名球员）`;
+          nameEl.textContent = `${data.club_name}（${data.player_count} 名球员）`;
           statusEl.textContent = "已连接游戏";
-          renderDeficits(data.deficits);
+          renderDeficits(data.deficits, data.deficit_threshold);
           renderLineup(data.lineup);
           renderPlayers(data.players);
         } else if (data.state === "failed") {

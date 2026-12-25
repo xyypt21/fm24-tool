@@ -153,15 +153,24 @@ fn deficits_use_lower_twenty_percent_threshold_and_sum_by_position() {
         entry(15, "ST1", 75),
         entry(1, "DM3", 5),
     ];
-    let summary: Vec<_> = lineup_deficits(&lineup)
-        .into_iter()
-        .map(|LineupDeficit { position, deficit }| (position, deficit))
-        .collect();
+    let (threshold, summary): (u16, Vec<_>) = {
+        let (threshold, deficits) = lineup_deficits(&lineup);
+        let summary = deficits
+            .into_iter()
+            .map(|LineupDeficit { position, deficit }| (position, deficit))
+            .collect::<Vec<_>>();
+        (threshold, summary)
+    };
+    assert_eq!(threshold, 15);
     assert_eq!(summary, [("DC".to_string(), 15), ("DM".to_string(), 10)]);
 }
 
 #[test]
 fn zero_deficits_are_omitted() {
-    assert!(lineup_deficits(&[]).is_empty());
-    assert!(lineup_deficits(&[entry(1, "GK1", 100), entry(2, "GK2", 100)]).is_empty());
+    let (threshold, deficits) = lineup_deficits(&[]);
+    assert_eq!(threshold, 0);
+    assert!(deficits.is_empty());
+    let (threshold, deficits) = lineup_deficits(&[entry(1, "GK1", 100), entry(2, "GK2", 100)]);
+    assert_eq!(threshold, 100);
+    assert!(deficits.is_empty());
 }
