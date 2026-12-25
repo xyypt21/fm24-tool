@@ -5,7 +5,8 @@ use crate::fields::{Category, Entity};
 
 use super::{
     CA_OFFSET, CLUB_NAME_OFFSET, DOB_OFFSET, HUMAN_MANAGER_SHIFT, PA_OFFSET,
-    PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, PLAYER_STRUCT_SIZE, POSITIONS,
+    PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, PLAYER_COACH_SHIFT, PLAYER_STRUCT_SIZE,
+    POSITIONS,
 };
 
 #[test]
@@ -38,6 +39,17 @@ fn positions_match_fm24_schema() {
         .map(|field| (field.label, field.offset.expect("位置字段已映射").offset()))
         .collect();
     assert_eq!(POSITIONS.as_slice(), expected.as_slice());
+}
+
+#[test]
+fn player_struct_read_covers_shifted_attributes() {
+    let attribute_len = PLAYER_ATTRIBUTES_END - PLAYER_ATTRIBUTES_BEGIN;
+    for shift in [0, PLAYER_COACH_SHIFT] {
+        let start = PLAYER_ATTRIBUTES_BEGIN
+            .checked_sub(shift)
+            .expect("属性区间位于读取起点之后");
+        assert!(start + attribute_len <= PLAYER_STRUCT_SIZE);
+    }
 }
 
 #[test]

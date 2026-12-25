@@ -67,16 +67,22 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let raw = read_bytes(fm, addr + shift, offsets::PLAYER_STRUCT_SIZE as usize)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
-    // 球员部分（CA/PA、位置）不后移，一次读取整个连续区间再解析。
+    // 球员部分（CA/PA、位置）不后移，但在 `raw` 的读取范围内，直接从 `raw` 切片解析。
+    let attribute_start = offsets::PLAYER_ATTRIBUTES_BEGIN
+        .checked_sub(shift)
+        .ok_or_else(|| anyhow!("球员 0x{addr:X} 的属性区间位于读取起点之前"))?
+        as usize;
     let attribute_len =
         (offsets::PLAYER_ATTRIBUTES_END - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
-    let attributes = read_bytes(fm, addr + offsets::PLAYER_ATTRIBUTES_BEGIN, attribute_len)?;
+    let attributes = raw
+        .get(attribute_start..attribute_start + attribute_len)
+        .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少能力与位置字段"))?;
     let attribute_at = |offset: u64| (offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
     let ca_at = attribute_at(offsets::CA_OFFSET);
     let ca = u16::from_le_bytes([attributes[ca_at], attributes[ca_at + 1]]);
     let pa_at = attribute_at(offsets::PA_OFFSET);
     let pa = u16::from_le_bytes([attributes[pa_at], attributes[pa_at + 1]]);
-    let positions = read_positions(&attributes);
+    let positions = read_positions(attributes);
     let dob_start = offsets::DOB_OFFSET as usize;
     let dob = raw
         .get(dob_start..dob_start + 4)
