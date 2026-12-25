@@ -4,7 +4,7 @@
 
 建议沿着一次真实读取链路阅读，从程序入口走到内存字段和网页展示：
 
-1. **`src/main.rs`**：程序入口。启动时安装简短 panic hook（panic 信息输出到 stdout），初始化 `env_logger`（我们的日志输出到 stdout），声明 `game`、`tool` 两个模块，并把上游模块重导出到 crate 根，最后调用 `tool::run()`。上游检测日志仍按默认输出到 stderr。
+1. **`src/main.rs`**：程序入口。初始化 `env_logger`（我们的日志输出到 stdout），声明 `game`、`tool` 两个模块，并把上游模块重导出到 crate 根，最后调用 `tool::run()`。上游检测日志和 panic 信息按默认输出到 stderr。
 2. **`src/tool.rs`**：工具模块入口。启动后台刷新线程和本地网页服务。
 3. **`src/tool/monitor.rs`**：后台监控。启动线程立即通过 `Session` 读取一次，此后每 10 秒复用同一进程读取并更新共享的 `SnapshotState`；状态分为 `Loading`、`Ready { club_name, players }`、`Failed { error }`，并通过 serde 支持接口序列化。
 4. **`src/tool/web.rs`**：本地 HTTP 服务。监听 `127.0.0.1:8080`，启动后自动用系统默认浏览器打开主页；提供主页、`/pico.min.css` 样式表和 `GET /api/snapshot` 接口。
