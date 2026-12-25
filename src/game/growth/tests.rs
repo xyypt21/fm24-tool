@@ -2,7 +2,7 @@
 
 use time::{Date, Month};
 
-use super::{Progress, calculate_ca_limit, check_progress, next_ca};
+use super::{Progress, calculate_ca_limit, check_progress, find_growable_players, next_ca};
 use crate::game::Player;
 
 fn date(year: i32, month: u8, day: u8) -> Date {
@@ -97,4 +97,12 @@ fn next_ca_respects_age_limit() {
     assert_eq!(next_ca(&player(100, 100, 22.0)), None);
     assert_eq!(next_ca(&player(50, 100, 24.0)), None);
     assert_eq!(next_ca(&player(150, 100, 30.0)), None);
+
+    let players = vec![
+        player(69, 100, 17.9),
+        player(70, 100, 17.9),
+        player(50, 100, 24.0),
+        player(99, 100, 22.0),
+    ];
+    assert_eq!(find_growable_players(&players), [(0, 70), (3, 100)]);
 }

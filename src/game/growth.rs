@@ -81,13 +81,24 @@ pub(crate) fn next_ca(player: &Player) -> Option<u16> {
     (ca <= calculate_ca_limit(player.age, player.ca, player.pa)).then_some(ca)
 }
 
-/// 将 CA 提升 1 后不超过年龄对应上限的球员提升 1，写回游戏内存并回读校验，返回提升人数。
-pub(crate) fn raise_players_ca(fm: &FmProcess, players: &mut [Player]) -> Result<usize> {
+/// 返回下个月 CA 会提升的球员在列表中的索引及提升后的 CA。
+pub(crate) fn find_growable_players(players: &[Player]) -> Vec<(usize, u16)> {
+    players
+        .iter()
+        .enumerate()
+        .filter_map(|(index, player)| next_ca(player).map(|ca| (index, ca)))
+        .collect()
+}
+
+/// 将指定球员的 CA 提升到给定值，写回游戏内存并回读校验，返回提升人数。
+pub(crate) fn raise_players_ca(
+    fm: &FmProcess,
+    players: &mut [Player],
+    growable: &[(usize, u16)],
+) -> Result<usize> {
     let mut raised = 0;
-    for player in players.iter_mut() {
-        let Some(ca) = next_ca(player) else {
-            continue;
-        };
+    for &(index, ca) in growable {
+        let player = &mut players[index];
         let addr = player.addr + offsets::CA_OFFSET;
         let describe_failure = |action: &str| {
             format!(
