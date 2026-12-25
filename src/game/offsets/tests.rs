@@ -4,9 +4,8 @@ use crate::fields::fm24::FM24;
 use crate::fields::{Category, Entity};
 
 use super::{
-    CA_OFFSET, CLUB_NAME_OFFSET, DOB_OFFSET, HUMAN_MANAGER_SHIFT, PA_OFFSET,
-    PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, PLAYER_COACH_SHIFT, PLAYER_STRUCT_SIZE,
-    POSITIONS,
+    CA_OFFSET, CLUB_NAME_OFFSET, DOB_OFFSET, HUMAN_MANAGER_SHIFT, PA_OFFSET, PLAYER_COACH_SHIFT,
+    PLAYER_STRUCT_SIZE, POSITIONS,
 };
 
 #[test]
@@ -42,30 +41,17 @@ fn positions_match_fm24_schema() {
 }
 
 #[test]
-fn player_struct_read_covers_shifted_attributes() {
-    let attribute_len = PLAYER_ATTRIBUTES_END - PLAYER_ATTRIBUTES_BEGIN;
+fn player_struct_read_covers_all_fields() {
+    let mut fields = vec![(CA_OFFSET, true), (PA_OFFSET, true), (DOB_OFFSET, false)];
+    fields.extend(POSITIONS.iter().map(|&(_, offset)| (offset, true)));
     for shift in [0, PLAYER_COACH_SHIFT] {
-        let start = PLAYER_ATTRIBUTES_BEGIN
-            .checked_sub(shift)
-            .expect("属性区间位于读取起点之后");
-        assert!(start + attribute_len <= PLAYER_STRUCT_SIZE);
-    }
-}
-
-#[test]
-fn attributes_range_covers_ca_pa_and_positions() {
-    let ca = FM24.offset_of("p_ca").expect("p_ca 已映射") as u64;
-    let pa = FM24.offset_of("p_pa").expect("p_pa 已映射") as u64;
-    assert_eq!(PLAYER_ATTRIBUTES_BEGIN, ca);
-    assert!((PLAYER_ATTRIBUTES_BEGIN..PLAYER_ATTRIBUTES_END).contains(&PA_OFFSET));
-    assert!((PLAYER_ATTRIBUTES_BEGIN..PLAYER_ATTRIBUTES_END).contains(&pa));
-    assert!(pa + 2 <= PLAYER_ATTRIBUTES_END);
-    for field in FM24.fields_for_category(Entity::Player, Category::Positions) {
-        let offset = field.offset.expect("位置字段已映射").offset();
-        assert!(
-            (PLAYER_ATTRIBUTES_BEGIN..PLAYER_ATTRIBUTES_END).contains(&offset),
-            "{}",
-            field.label
-        );
+        for &(offset, shifted) in &fields {
+            let start = if shifted {
+                offset.checked_sub(shift).expect("字段位于读取起点之后")
+            } else {
+                offset
+            };
+            assert!(start + 4 <= PLAYER_STRUCT_SIZE);
+        }
     }
 }

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use anyhow::{Result, anyhow, bail};
 use time::Date;
 
-use super::memory::{read_bytes, read_pointer_vector, read_u64};
+use super::memory::{read_bytes, read_pointer_vector, read_u16, read_u64};
 use super::offsets;
 use super::{Player, sort_players};
 use crate::game_date::GameDate;
@@ -67,29 +67,15 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let raw = read_bytes(fm, addr + shift, offsets::PLAYER_STRUCT_SIZE as usize)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
-    // 球员部分（CA/PA、位置）不后移，但在 `raw` 的读取范围内，直接从 `raw` 切片解析。
-    let attribute_start = offsets::PLAYER_ATTRIBUTES_BEGIN
-        .checked_sub(shift)
-        .ok_or_else(|| anyhow!("球员 0x{addr:X} 的属性区间位于读取起点之前"))?
-        as usize;
-    let attribute_len =
-        (offsets::PLAYER_ATTRIBUTES_END - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
-    let attributes = raw
-        .get(attribute_start..attribute_start + attribute_len)
-        .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少能力与位置字段"))?;
-    let attribute_at = |offset: u64| (offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize;
-    let ca = read_u16(attributes, attribute_at(offsets::CA_OFFSET));
-    let pa = read_u16(attributes, attribute_at(offsets::PA_OFFSET));
-    let positions = read_positions(attributes);
-    let dob_start = offsets::DOB_OFFSET as usize;
-    let dob = raw
-        .get(dob_start..dob_start + 4)
-        .ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少生日"))?;
-    let dob_day = read_u16(dob, 0) & 0x1FF;
-    let dob_year = read_u16(dob, 2);
+    // 球员部分（CA/PA、位置）不随人员信息块后移，位于 `raw` 中的偏移需减去 shift。
+    let raw_offset = |offset: u64| (offset - shift) as usize;
+    let ca = read_u16(&raw, raw_offset(offsets::CA_OFFSET));
+    let pa = read_u16(&raw, raw_offset(offsets::PA_OFFSET));
+    let positions = read_positions(&raw, shift);
+    let dob = offsets::DOB_OFFSET as usize;
     let dob = calendar_date(GameDate {
-        day: dob_day,
-        year: dob_year,
+        day: read_u16(&raw, dob) & 0x1FF,
+        year: read_u16(&raw, dob + 2),
     })
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
@@ -104,16 +90,11 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     }))
 }
 
-/// 从已读取的字节缓冲区指定偏移解析小端 u16。
-fn read_u16(bytes: &[u8], offset: usize) -> u16 {
-    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
-}
-
-/// 从连续区间解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
-fn read_positions(attributes: &[u8]) -> Vec<String> {
+/// 从已读取的球员结构体解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
+fn read_positions(raw: &[u8], shift: u64) -> Vec<String> {
     let mut positions = Vec::new();
     for (index, &(label, offset)) in offsets::POSITIONS.iter().enumerate() {
-        let familiarity = attributes[(offset - offsets::PLAYER_ATTRIBUTES_BEGIN) as usize];
+        let familiarity = raw[(offset - shift) as usize];
         if familiarity >= 15 {
             positions.push((familiarity, index, label));
         }
