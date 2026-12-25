@@ -104,5 +104,10 @@ fn next_ca_respects_age_limit() {
         player(50, 100, 24.0),
         player(99, 100, 22.0),
     ];
-    assert_eq!(find_growable_players(&players), [(0, 70), (3, 100)]);
+    let growable = find_growable_players(&players);
+    let summary: Vec<_> = growable
+        .iter()
+        .map(|player| (player.ca, player.pa, player.age))
+        .collect();
+    assert_eq!(summary, [(69, 100, 17.9), (99, 100, 22.0)]);
 }

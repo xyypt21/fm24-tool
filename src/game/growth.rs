@@ -3,9 +3,9 @@
 use anyhow::{Result, anyhow, bail};
 use time::Date;
 
+use super::Player;
 use super::memory::{read_u16, read_u64, write_bytes};
 use super::offsets;
-use super::{Player, sort_players};
 use crate::process::FmProcess;
 
 /// 读档次数与游戏月份相对上次记录的变化。
@@ -76,24 +76,22 @@ pub(crate) fn next_ca(player: &Player) -> Option<u16> {
     (ca <= calculate_ca_limit(player.age, player.ca, player.pa)).then_some(ca)
 }
 
-/// 返回下个月 CA 会提升的球员在列表中的索引及提升后的 CA。
-pub(crate) fn find_growable_players(players: &[Player]) -> Vec<(usize, u16)> {
+/// 返回下个月 CA 会提升的球员副本。
+pub(crate) fn find_growable_players(players: &[Player]) -> Vec<Player> {
     players
         .iter()
-        .enumerate()
-        .filter_map(|(index, player)| next_ca(player).map(|ca| (index, ca)))
+        .filter(|player| next_ca(player).is_some())
+        .cloned()
         .collect()
 }
 
-/// 将指定球员的 CA 提升到给定值，写回游戏内存并回读校验，返回提升人数。
-pub(crate) fn raise_players_ca(
-    fm: &FmProcess,
-    players: &mut [Player],
-    growable: &[(usize, u16)],
-) -> Result<usize> {
+/// 将指定球员的 CA 提升 1，写回游戏内存并回读校验，返回提升人数。
+pub(crate) fn raise_players_ca(fm: &FmProcess, growable: &mut [Player]) -> Result<usize> {
     let mut raised = 0;
-    for &(index, ca) in growable {
-        let player = &mut players[index];
+    for player in growable {
+        let Some(ca) = next_ca(player) else {
+            continue;
+        };
         let addr = player.addr + offsets::CA_OFFSET;
         write_bytes(fm, addr, &ca.to_le_bytes())
             .map_err(|error| anyhow!("球员 {} CA 写入失败：{error}", player.name))?;
@@ -107,9 +105,6 @@ pub(crate) fn raise_players_ca(
         }
         player.ca = ca;
         raised += 1;
-    }
-    if raised > 0 {
-        sort_players(players);
     }
     Ok(raised)
 }

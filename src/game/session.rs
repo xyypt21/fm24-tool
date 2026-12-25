@@ -74,7 +74,7 @@ impl Session {
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
         let mut players = squad::read_players(fm, club, game_date)?;
-        let growable = find_growable_players(&players);
+        let mut growable = find_growable_players(&players);
         let save = read_save_mark(fm)?;
         match check_progress(self.last_save, save, self.last_game_date, game_date)? {
             Progress::Unchanged => {}
@@ -86,7 +86,7 @@ impl Session {
                 self.last_save = save;
             }
             Progress::MonthAdvanced => {
-                let raised = raise_players_ca(fm, &mut players, &growable)?;
+                let raised = raise_players_ca(fm, &mut growable)?;
                 info!(
                     "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
                     self.last_game_date.year(),
@@ -94,6 +94,9 @@ impl Session {
                     game_date.year(),
                     game_date.month() as u8
                 );
+                if raised > 0 {
+                    players = squad::read_players(fm, club, game_date)?;
+                }
             }
         }
         self.last_game_date = game_date;
