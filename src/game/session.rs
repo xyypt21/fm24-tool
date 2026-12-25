@@ -94,7 +94,7 @@ impl Session {
                     game_date.year(),
                     game_date.month() as u8
                 );
-                growable = find_growable_players(&growable);
+                growable.retain(Player::can_grow_ca);
             }
         }
         self.last_game_date = game_date;
