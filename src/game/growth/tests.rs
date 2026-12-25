@@ -2,7 +2,7 @@
 
 use time::{Date, Month};
 
-use super::{Progress, check_progress, find_growable_players};
+use super::{Progress, can_grow_ca, check_progress, find_growable_players};
 use crate::game::Player;
 
 fn date(year: i32, month: u8, day: u8) -> Date {
@@ -56,6 +56,19 @@ fn month_advanced_only_by_one() {
     assert!(check_progress(3, 3, date(2026, 12, 1), date(2028, 1, 1)).is_err());
     assert!(check_progress(3, 3, date(2027, 1, 1), date(2026, 1, 1)).is_err());
     assert!(check_progress(3, 3, date(2026, 5, 1), date(2027, 6, 1)).is_err());
+}
+
+#[test]
+fn can_grow_ca_respects_age_limit() {
+    let player = |ca, pa, age| Player::new(0, "测试球员".to_string(), Vec::new(), ca, pa, age);
+    assert!(can_grow_ca(&player(69, 100, 17.9)));
+    assert!(!can_grow_ca(&player(70, 100, 17.9)));
+    assert!(can_grow_ca(&player(79, 100, 18.0)));
+    assert!(!can_grow_ca(&player(80, 100, 18.0)));
+    assert!(can_grow_ca(&player(99, 100, 22.0)));
+    assert!(!can_grow_ca(&player(100, 100, 22.0)));
+    assert!(!can_grow_ca(&player(50, 100, 24.0)));
+    assert!(!can_grow_ca(&player(150, 100, 30.0)));
 }
 
 #[test]

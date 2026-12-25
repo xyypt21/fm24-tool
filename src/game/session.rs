@@ -6,7 +6,7 @@ use time::Date;
 
 use super::Player;
 use super::growth::{
-    Progress, check_progress, find_growable_players, raise_players_ca, read_save_mark,
+    Progress, can_grow_ca, check_progress, find_growable_players, raise_players_ca, read_save_mark,
 };
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
@@ -94,7 +94,7 @@ impl Session {
                     game_date.year(),
                     game_date.month() as u8
                 );
-                growable.retain(Player::can_grow_ca);
+                growable.retain(can_grow_ca);
             }
         }
         self.last_game_date = game_date;

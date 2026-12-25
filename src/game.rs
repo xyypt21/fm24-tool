@@ -59,11 +59,6 @@ impl Player {
             age,
         }
     }
-
-    /// 下个月 CA 是否会按年龄上限提升。
-    pub(crate) fn can_grow_ca(&self) -> bool {
-        self.ca.checked_add(1).is_some_and(|ca| ca <= self.ca_limit)
-    }
 }
 
 /// 按 CA 降序、PA 降序、姓名升序排序。

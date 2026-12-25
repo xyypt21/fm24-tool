@@ -58,11 +58,19 @@ pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
     Ok(loads)
 }
 
+/// 下个月 CA 是否会按年龄上限提升。
+pub(crate) fn can_grow_ca(player: &Player) -> bool {
+    player
+        .ca
+        .checked_add(1)
+        .is_some_and(|ca| ca <= player.ca_limit)
+}
+
 /// 返回下个月 CA 会提升的球员副本。
 pub(crate) fn find_growable_players(players: &[Player]) -> Vec<Player> {
     players
         .iter()
-        .filter(|player| player.can_grow_ca())
+        .filter(|player| can_grow_ca(player))
         .cloned()
         .collect()
 }

@@ -26,15 +26,3 @@ fn ca_limit_truncates_percentages() {
     assert_eq!(player(100, 199, 18.0).ca_limit, 159);
     assert_eq!(player(100, 199, 17.9).ca_limit, 139);
 }
-
-#[test]
-fn can_grow_ca_respects_age_limit() {
-    assert!(player(69, 100, 17.9).can_grow_ca());
-    assert!(!player(70, 100, 17.9).can_grow_ca());
-    assert!(player(79, 100, 18.0).can_grow_ca());
-    assert!(!player(80, 100, 18.0).can_grow_ca());
-    assert!(player(99, 100, 22.0).can_grow_ca());
-    assert!(!player(100, 100, 22.0).can_grow_ca());
-    assert!(!player(50, 100, 24.0).can_grow_ca());
-    assert!(!player(150, 100, 30.0).can_grow_ca());
-}
