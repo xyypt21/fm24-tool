@@ -61,18 +61,13 @@ pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
 /// 按年龄计算 CA 上限：低于 18 岁为 PA 的 70%，18-20 岁为 80%，
 /// 20-22 岁为 90%，22-24 岁为 PA，24 岁及以上为当前 CA（不再增长）；百分比向下截断。
 pub(crate) fn calculate_ca_limit(age: f64, ca: u16, pa: u16) -> u16 {
-    let percent = if age >= 24.0 {
-        return ca;
-    } else if age < 18.0 {
-        70
-    } else if age < 20.0 {
-        80
-    } else if age < 22.0 {
-        90
-    } else {
-        return pa;
-    };
-    ((u32::from(pa) * percent) / 100) as u16
+    match age {
+        age if age >= 24.0 => ca,
+        age if age >= 22.0 => pa,
+        age if age >= 20.0 => (u32::from(pa) * 90 / 100) as u16,
+        age if age >= 18.0 => (u32::from(pa) * 80 / 100) as u16,
+        _ => (u32::from(pa) * 70 / 100) as u16,
+    }
 }
 
 /// 返回 CA +1 后不超过年龄对应上限时的下一 CA；不能提升时返回 `None`。
@@ -100,20 +95,14 @@ pub(crate) fn raise_players_ca(
     for &(index, ca) in growable {
         let player = &mut players[index];
         let addr = player.addr + offsets::CA_OFFSET;
-        let describe_failure = |action: &str| {
-            format!(
-                "已提升 {raised} 名球员后，球员 {} 的 CA {action}",
-                player.name
-            )
-        };
         write_bytes(fm, addr, &ca.to_le_bytes())
-            .map_err(|error| anyhow!("{}：{error}", describe_failure("写入失败")))?;
+            .map_err(|error| anyhow!("球员 {} CA 写入失败：{error}", player.name))?;
         let actual = read_u16(fm, addr)
-            .map_err(|error| anyhow!("{}：{error}", describe_failure("回读失败")))?;
+            .map_err(|error| anyhow!("球员 {} CA 回读失败：{error}", player.name))?;
         if actual != ca {
             bail!(
-                "{}：期望 {ca}，实际 {actual}",
-                describe_failure("回读校验失败")
+                "球员 {} CA 回读校验失败：期望 {ca}，实际 {actual}",
+                player.name
             );
         }
         player.ca = ca;
