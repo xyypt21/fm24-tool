@@ -5,7 +5,7 @@ use log::info;
 use time::Date;
 
 use super::Club;
-use super::growth::month_advanced;
+use super::growth::is_month_advanced;
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
@@ -64,7 +64,7 @@ impl Session {
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
         let players = squad::read_players(fm, club, game_date)?;
-        if month_advanced(self.last_game_date, game_date)? {
+        if is_month_advanced(self.last_game_date, game_date)? {
             info!(
                 "月份推进：{:04}-{:02} -> {:04}-{:02}",
                 self.last_game_date.year(),
