@@ -74,22 +74,38 @@ impl Session {
         let mut players = squad::read_players(fm, club, game_date)?;
         let save = read_save_mark(fm)?;
         if save != self.last_save {
+            if save.checked_sub(self.last_save) != Some(1) {
+                bail!("读档次数变化异常：{} -> {save}", self.last_save);
+            }
             info!(
                 "检测到读档：读档次数 {} -> {save}，重置月份基准",
                 self.last_save
             );
             self.last_save = save;
-        } else if game_date.year() != self.last_game_date.year()
-            || game_date.month() != self.last_game_date.month()
-        {
-            let raised = raise_players_ca(fm, &mut players)?;
-            info!(
-                "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
-                self.last_game_date.year(),
-                self.last_game_date.month() as u8,
-                game_date.year(),
-                game_date.month() as u8
-            );
+        } else {
+            let months = (game_date.year() - self.last_game_date.year()) * 12
+                + i32::from(game_date.month() as u8)
+                - i32::from(self.last_game_date.month() as u8);
+            match months {
+                0 => {}
+                1 => {
+                    let raised = raise_players_ca(fm, &mut players)?;
+                    info!(
+                        "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
+                        self.last_game_date.year(),
+                        self.last_game_date.month() as u8,
+                        game_date.year(),
+                        game_date.month() as u8
+                    );
+                }
+                _ => bail!(
+                    "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
+                    self.last_game_date.year(),
+                    self.last_game_date.month() as u8,
+                    game_date.year(),
+                    game_date.month() as u8
+                ),
+            }
         }
         self.last_game_date = game_date;
         Ok(Club { name, players })
