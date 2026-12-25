@@ -8,8 +8,8 @@ use super::offsets;
 use super::{Player, sort_players};
 use crate::process::FmProcess;
 
-/// 检查读档次数是否相对上次基准发生变化并更新基准；首次调用只建立基准，返回 `false`。
-pub(crate) fn is_reloaded(fm: &FmProcess, last_save: &mut Option<u64>) -> Result<bool> {
+/// 检查读档次数是否相对上次基准发生变化并更新基准；`last_save` 为 0 时只建立基准，返回 `false`。
+pub(crate) fn is_reloaded(fm: &FmProcess, last_save: &mut u64) -> Result<bool> {
     let object = read_u64(fm, fm.gp_base + offsets::SAVEGAME_OBJECT_RVA)?;
     if !(0x10000..0x7FFF_FFFF_FFFF).contains(&object) {
         bail!("存档对象地址无效：0x{object:X}");
@@ -18,8 +18,8 @@ pub(crate) fn is_reloaded(fm: &FmProcess, last_save: &mut Option<u64>) -> Result
     if loads == 0 {
         bail!("读档次数为 0");
     }
-    let reloaded = last_save.is_some_and(|previous| previous != loads);
-    *last_save = Some(loads);
+    let reloaded = *last_save != 0 && *last_save != loads;
+    *last_save = loads;
     Ok(reloaded)
 }
 

@@ -19,7 +19,7 @@ pub(crate) struct Session {
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Date,
     /// 上次观察到的读档次数，用于检测是否读档。
-    last_save: Option<u64>,
+    last_save: u64,
 }
 
 impl Session {
@@ -29,7 +29,7 @@ impl Session {
         validate_build(fm.build)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let last_game_date = squad::calendar_date(today)?;
-        let mut last_save = None;
+        let mut last_save = 0;
         is_reloaded(&fm, &mut last_save)?;
         Ok(Self {
             fm,
