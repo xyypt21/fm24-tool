@@ -1,15 +1,14 @@
 //! 球员成长：检测游戏月份推进，并按月提升 CA。
 
 use anyhow::{Result, anyhow, bail};
-use time::Date;
 
 use super::memory::{read_u16, read_u64, write_bytes};
 use super::offsets;
 use super::{Player, sort_players};
 use crate::process::FmProcess;
 
-/// 检查读档次数是否相对上次基准发生变化并更新基准；`last_save` 为 0 时只建立基准，返回 `false`。
-pub(crate) fn is_reloaded(fm: &FmProcess, last_save: &mut u64) -> Result<bool> {
+/// 读取当前读档次数；地址无效、读取失败或次数为 0 时报错。
+pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
     let object = read_u64(fm, fm.gp_base + offsets::SAVEGAME_OBJECT_RVA)?;
     if !(0x10000..0x7FFF_FFFF_FFFF).contains(&object) {
         bail!("存档对象地址无效：0x{object:X}");
@@ -18,27 +17,7 @@ pub(crate) fn is_reloaded(fm: &FmProcess, last_save: &mut u64) -> Result<bool> {
     if loads == 0 {
         bail!("读档次数为 0");
     }
-    let reloaded = *last_save != 0 && *last_save != loads;
-    *last_save = loads;
-    Ok(reloaded)
-}
-
-/// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
-/// （含 12 月到次年 1 月），其他变化报错。
-pub(crate) fn is_month_advanced(previous: Date, current: Date) -> Result<bool> {
-    let months = (current.year() - previous.year()) * 12 + i32::from(current.month() as u8)
-        - i32::from(previous.month() as u8);
-    match months {
-        0 => Ok(false),
-        1 => Ok(true),
-        _ => bail!(
-            "游戏月份变化异常：{:04}-{:02} -> {:04}-{:02}",
-            previous.year(),
-            previous.month() as u8,
-            current.year(),
-            current.month() as u8
-        ),
-    }
+    Ok(loads)
 }
 
 /// 将 CA 提升 1 后不超过 PA 的球员提升 1，写回游戏内存并回读校验，返回提升人数。
@@ -73,6 +52,3 @@ pub(crate) fn raise_players_ca(fm: &FmProcess, players: &mut [Player]) -> Result
     }
     Ok(raised)
 }
-
-#[cfg(test)]
-mod tests;
