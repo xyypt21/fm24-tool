@@ -26,6 +26,10 @@ fn reloaded_when_save_count_increases_by_one() {
         check_progress(3, 4, previous, current).unwrap(),
         Progress::Reloaded
     );
+    assert_eq!(
+        check_progress(0, 1, previous, current).unwrap(),
+        Progress::Reloaded
+    );
 }
 
 #[test]

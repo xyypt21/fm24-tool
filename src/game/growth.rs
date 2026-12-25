@@ -48,13 +48,10 @@ pub(crate) fn check_progress(
     }
 }
 
-/// 读取当前读档次数；读取失败或次数为 0 时报错。
+/// 读取当前读档次数；读取失败时报错，次数为 0 是有效的初始值。
 pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
     let object = read_u64(fm, fm.gp_base + offsets::SAVEGAME_OBJECT_RVA)?;
     let loads = read_u64(fm, object + offsets::SAVEGAME_LOADS_OFFSET)?;
-    if loads == 0 {
-        bail!("读档次数为 0");
-    }
     Ok(loads)
 }
 
