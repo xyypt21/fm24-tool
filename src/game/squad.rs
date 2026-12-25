@@ -68,14 +68,15 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
     // 球员部分（CA/PA、位置）不随人员信息块后移，位于 `raw` 中的偏移需减去 shift。
-    let raw_offset = |offset: u64| (offset - shift) as usize;
-    let ca = decode_u16(&raw, raw_offset(offsets::CA_OFFSET));
-    let pa = decode_u16(&raw, raw_offset(offsets::PA_OFFSET));
+    let ca_at = (offsets::CA_OFFSET - shift) as usize;
+    let ca = u16::from_le_bytes([raw[ca_at], raw[ca_at + 1]]);
+    let pa_at = (offsets::PA_OFFSET - shift) as usize;
+    let pa = u16::from_le_bytes([raw[pa_at], raw[pa_at + 1]]);
     let positions = read_positions(&raw, shift);
-    let dob = offsets::DOB_OFFSET as usize;
+    let dob_at = offsets::DOB_OFFSET as usize;
     let dob = calendar_date(GameDate {
-        day: decode_u16(&raw, dob) & 0x1FF,
-        year: decode_u16(&raw, dob + 2),
+        day: u16::from_le_bytes([raw[dob_at], raw[dob_at + 1]]) & 0x1FF,
+        year: u16::from_le_bytes([raw[dob_at + 2], raw[dob_at + 3]]),
     })
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
@@ -88,11 +89,6 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
         pa,
         age,
     }))
-}
-
-/// 解析已读取缓冲区指定偏移的小端 u16（复用一次读取结果，不额外跨进程读取）。
-fn decode_u16(bytes: &[u8], offset: usize) -> u16 {
-    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 
 /// 从已读取的球员结构体解析各位置熟悉度（1-20），仅保留 15 及以上的熟练位置，按熟悉度降序返回缩写。
