@@ -42,6 +42,18 @@
         <small id="status"></small>
       </header>
     </article>
+    <article id="deficits-section" hidden>
+      <h2>位置预期 PA 差值</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>位置</th>
+            <th>差值</th>
+          </tr>
+        </thead>
+        <tbody id="deficits-body"></tbody>
+      </table>
+    </article>
     <article id="lineup-section" hidden>
       <h2>候选阵容</h2>
       <div id="lineup-wrap">
@@ -86,10 +98,23 @@
   <script>
     const nameEl = document.getElementById("club-name");
     const statusEl = document.getElementById("status");
+    const deficitsSectionEl = document.getElementById("deficits-section");
+    const deficitsBodyEl = document.getElementById("deficits-body");
     const lineupSectionEl = document.getElementById("lineup-section");
     const playersSectionEl = document.getElementById("players-section");
     const lineupBodyEl = document.getElementById("lineup-body");
     const bodyEl = document.getElementById("players-body");
+
+    function renderDeficits(deficits) {
+      deficitsBodyEl.replaceChildren();
+      for (const d of deficits) {
+        const row = deficitsBodyEl.insertRow();
+        for (const text of [d.position, d.deficit]) {
+          row.insertCell().textContent = text;
+        }
+      }
+      deficitsSectionEl.hidden = deficits.length === 0;
+    }
 
     function renderLineup(lineup) {
       lineupBodyEl.replaceChildren();
@@ -121,22 +146,26 @@
         if (data.state === "ready") {
           nameEl.textContent = `${data.club_name}（${data.players.length} 名球员）`;
           statusEl.textContent = "已连接游戏";
+          renderDeficits(data.deficits);
           renderLineup(data.lineup);
           renderPlayers(data.players);
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
           statusEl.textContent = data.error;
+          deficitsSectionEl.hidden = true;
           lineupSectionEl.hidden = true;
           playersSectionEl.hidden = true;
         } else {
           nameEl.textContent = "加载中…";
           statusEl.textContent = "";
+          deficitsSectionEl.hidden = true;
           lineupSectionEl.hidden = true;
           playersSectionEl.hidden = true;
         }
       } catch (error) {
         nameEl.textContent = "无法读取状态";
         statusEl.textContent = String(error);
+        deficitsSectionEl.hidden = true;
         lineupSectionEl.hidden = true;
         playersSectionEl.hidden = true;
       }

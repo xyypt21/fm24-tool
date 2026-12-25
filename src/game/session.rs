@@ -4,9 +4,10 @@ use anyhow::{Result, anyhow, bail};
 use log::info;
 use time::Date;
 
+use super::ClubData;
 use super::Player;
 use super::growth::{Progress, check_progress, raise_players_ca, read_save_mark};
-use super::lineup::{LineupPlayer, build_lineup};
+use super::lineup::{build_lineup, lineup_deficits};
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
@@ -44,7 +45,7 @@ impl Session {
     ///
     /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
-    pub(crate) fn read_club(&mut self) -> Result<(String, Vec<LineupPlayer>, Vec<Player>)> {
+    pub(crate) fn read_club(&mut self) -> Result<ClubData> {
         let fm = &self.fm;
         let root = fm.gp_base + offsets::MANAGER_ROOT;
         let container = read_u64(fm, root)?;
@@ -75,6 +76,7 @@ impl Session {
         let game_date = squad::calendar_date(today)?;
         let players = squad::read_players(fm, club, game_date)?;
         let lineup = build_lineup(&players);
+        let deficits = lineup_deficits(&lineup);
         let mut growable_players: Vec<Player> =
             players.into_iter().filter(Player::can_grow_ca).collect();
         let save = read_save_mark(fm)?;
@@ -99,7 +101,7 @@ impl Session {
             }
         }
         self.last_game_date = game_date;
-        Ok((name, lineup, growable_players))
+        Ok((name, lineup, deficits, growable_players))
     }
 }
 

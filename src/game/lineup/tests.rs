@@ -1,6 +1,6 @@
 //! 阵容挑选的测试。
 
-use super::{LineupPlayer, build_lineup};
+use super::{LineupDeficit, LineupPlayer, build_lineup, lineup_deficits};
 use crate::game::Player;
 
 fn player(name: &str, ca: u16, pa: u16, age: f64, positions: &[&str]) -> Player {
@@ -116,4 +116,52 @@ fn same_player_can_appear_in_multiple_positions() {
 #[test]
 fn empty_positions_remain_empty() {
     assert!(build_lineup(&[]).is_empty());
+}
+
+fn entry(addr: u64, position: &str, expected_pa: u16) -> LineupPlayer {
+    let player = Player::new(
+        addr,
+        format!("球员{addr}"),
+        Vec::new(),
+        expected_pa,
+        expected_pa,
+        24.0,
+    );
+    LineupPlayer {
+        position: position.to_string(),
+        player,
+    }
+}
+
+#[test]
+fn deficits_use_lower_twenty_percent_threshold_and_sum_by_position() {
+    let lineup = vec![
+        entry(1, "DC1", 5),
+        entry(2, "DC2", 10),
+        entry(3, "DC3", 15),
+        entry(4, "DC4", 20),
+        entry(5, "DC5", 25),
+        entry(6, "DC6", 30),
+        entry(7, "DL1", 35),
+        entry(8, "DL2", 40),
+        entry(9, "DL3", 45),
+        entry(10, "DL4", 50),
+        entry(11, "DM1", 55),
+        entry(12, "DM2", 60),
+        entry(13, "GK1", 65),
+        entry(14, "GK2", 70),
+        entry(15, "ST1", 75),
+        entry(1, "DM3", 5),
+    ];
+    let summary: Vec<_> = lineup_deficits(&lineup)
+        .into_iter()
+        .map(|LineupDeficit { position, deficit }| (position, deficit))
+        .collect();
+    assert_eq!(summary, [("DC".to_string(), 15), ("DM".to_string(), 10)]);
+}
+
+#[test]
+fn zero_deficits_are_omitted() {
+    assert!(lineup_deficits(&[]).is_empty());
+    assert!(lineup_deficits(&[entry(1, "GK1", 100), entry(2, "GK2", 100)]).is_empty());
 }
