@@ -58,14 +58,11 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec
 /// 读取单个球员地址；虚拟球员返回 `None`，其他未知类别报错。
 fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>> {
     let vtable = read_u64(fm, addr)?;
-    let shift = if vtable == fm.gp_base + offsets::PLAYER_VTABLE {
-        0
-    } else if vtable == fm.gp_base + offsets::PLAYER_COACH_VTABLE {
-        offsets::PLAYER_COACH_SHIFT
-    } else if vtable == fm.gp_base + offsets::VIRTUAL_PLAYER_VTABLE {
-        return Ok(None);
-    } else {
-        bail!("球员 0x{addr:X} 的类别未识别：vtable=0x{vtable:X}");
+    let shift = match vtable.checked_sub(fm.gp_base) {
+        Some(offsets::PLAYER_VTABLE) => 0,
+        Some(offsets::PLAYER_COACH_VTABLE) => offsets::PLAYER_COACH_SHIFT,
+        Some(offsets::VIRTUAL_PLAYER_VTABLE) => return Ok(None),
+        _ => bail!("球员 0x{addr:X} 的类别未识别：vtable=0x{vtable:X}"),
     };
     let raw = read_bytes(fm, addr + shift, offsets::PLAYER_STRUCT_SIZE as usize)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
