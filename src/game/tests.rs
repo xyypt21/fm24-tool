@@ -28,12 +28,12 @@ fn ca_limit_truncates_percentages() {
 }
 
 #[test]
-fn expected_pa_projects_monthly_growth_until_24() {
-    assert_eq!(player(100, 200, 24.0).expected_pa, 100);
-    assert_eq!(player(100, 200, 30.0).expected_pa, 100);
-    assert_eq!(player(100, 200, 23.9).expected_pa, 101);
-    assert_eq!(player(100, 200, 22.0).expected_pa, 124);
-    assert_eq!(player(50, 200, 17.9).expected_pa, 123);
+fn pa_expected_projects_monthly_growth_until_24() {
+    assert_eq!(player(100, 200, 24.0).pa_expected, 100);
+    assert_eq!(player(100, 200, 30.0).pa_expected, 100);
+    assert_eq!(player(100, 200, 23.9).pa_expected, 101);
+    assert_eq!(player(100, 200, 22.0).pa_expected, 124);
+    assert_eq!(player(50, 200, 17.9).pa_expected, 123);
 }
 
 #[test]
