@@ -3,11 +3,14 @@
 use time::{Date, Month};
 
 use super::{calendar_date, decimal_age, read_positions};
-use crate::game::offsets::{PLAYER_COACH_SHIFT, PLAYER_STRUCT_SIZE, POSITIONS};
+use crate::game::offsets::{PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, POSITIONS};
 use crate::game_date::GameDate;
 
 #[test]
 fn positions_keep_familiar_and_sort_descending() {
+    let len = (PLAYER_ATTRIBUTES_END - PLAYER_ATTRIBUTES_BEGIN) as usize;
+    let mut attributes = vec![0u8; len];
+    let index = |offset: u64| (offset - PLAYER_ATTRIBUTES_BEGIN) as usize;
     let offset = |label: &str| {
         POSITIONS
             .iter()
@@ -15,16 +18,12 @@ fn positions_keep_familiar_and_sort_descending() {
             .expect("位置标签存在")
             .1
     };
-    for shift in [0, PLAYER_COACH_SHIFT] {
-        let mut raw = vec![0u8; PLAYER_STRUCT_SIZE as usize];
-        let index = |offset: u64| (offset - shift) as usize;
-        raw[index(offset("GK"))] = 15;
-        raw[index(offset("DC"))] = 20;
-        raw[index(offset("MC"))] = 15;
-        raw[index(offset("ST"))] = 16;
-        raw[index(offset("DL"))] = 14;
-        assert_eq!(read_positions(&raw, shift), ["DC", "ST", "GK", "MC"]);
-    }
+    attributes[index(offset("GK"))] = 15;
+    attributes[index(offset("DC"))] = 20;
+    attributes[index(offset("MC"))] = 15;
+    attributes[index(offset("ST"))] = 16;
+    attributes[index(offset("DL"))] = 14;
+    assert_eq!(read_positions(&attributes), ["DC", "ST", "GK", "MC"]);
 }
 
 #[test]

@@ -4,8 +4,9 @@ use crate::fields::fm24::FM24;
 use crate::fields::{Category, Entity};
 
 use super::{
-    CA_OFFSET, CLUB_NAME_OFFSET, DOB_OFFSET, HUMAN_MANAGER_SHIFT, PA_OFFSET, PLAYER_COACH_SHIFT,
-    PLAYER_STRUCT_SIZE, POSITIONS,
+    CA_OFFSET, CLUB_NAME_OFFSET, DOB_OFFSET, HUMAN_MANAGER_SHIFT, PA_OFFSET,
+    PLAYER_ATTRIBUTES_BEGIN, PLAYER_ATTRIBUTES_END, PLAYER_COACH_SHIFT, PLAYER_STRUCT_SIZE,
+    POSITIONS,
 };
 
 #[test]
@@ -44,7 +45,10 @@ fn positions_match_fm24_schema() {
 fn player_struct_read_covers_all_fields() {
     let mut fields = vec![(CA_OFFSET, true), (PA_OFFSET, true), (DOB_OFFSET, false)];
     fields.extend(POSITIONS.iter().map(|&(_, offset)| (offset, true)));
+    let attributes_len = PLAYER_ATTRIBUTES_END - PLAYER_ATTRIBUTES_BEGIN;
     for shift in [0, PLAYER_COACH_SHIFT] {
+        let start = PLAYER_ATTRIBUTES_BEGIN - shift;
+        assert!(start + attributes_len <= PLAYER_STRUCT_SIZE);
         for &(offset, shifted) in &fields {
             let start = if shifted {
                 offset.checked_sub(shift).expect("字段位于读取起点之后")
