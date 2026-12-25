@@ -68,7 +68,8 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
 
 /// 读取普通球员：球员部分与人员信息块都从对象起点按 schema 偏移排列。
 fn read_normal_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Player> {
-    let raw = read_player_raw(fm, addr, offsets::PLAYER_STRUCT_SIZE as usize)?;
+    let raw = read_bytes(fm, addr, offsets::PLAYER_STRUCT_SIZE as usize)
+        .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     parse_player(fm, addr, &raw, &raw, today)
 }
 
@@ -76,13 +77,9 @@ fn read_normal_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Player> 
 fn read_player_coach(fm: &FmProcess, addr: u64, today: Date) -> Result<Player> {
     let size = offsets::PLAYER_STRUCT_SIZE as usize;
     let shift = offsets::PLAYER_COACH_SHIFT as usize;
-    let raw = read_player_raw(fm, addr, size + shift)?;
+    let raw = read_bytes(fm, addr, size + shift)
+        .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     parse_player(fm, addr, &raw[..size], &raw[shift..shift + size], today)
-}
-
-/// 读取指定长度的球员原始字节。
-fn read_player_raw(fm: &FmProcess, addr: u64, len: usize) -> Result<Vec<u8>> {
-    read_bytes(fm, addr, len).map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))
 }
 
 /// 从球员部分与人员信息块解析球员字段。
@@ -95,9 +92,21 @@ fn parse_player(
 ) -> Result<Player> {
     let name =
         read_player_name(fm, person_raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
-    let (ca, pa, positions) = read_ability_and_positions(player_raw);
-    let dob = read_birth_date(person_raw)
-        .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
+    let player_u16 =
+        |offset: usize| u16::from_le_bytes([player_raw[offset], player_raw[offset + 1]]);
+    let ca = player_u16(offsets::CA_OFFSET as usize);
+    let pa = player_u16(offsets::PA_OFFSET as usize);
+    let window = &player_raw
+        [offsets::PLAYER_ATTRIBUTES_BEGIN as usize..offsets::PLAYER_ATTRIBUTES_END as usize];
+    let positions = read_positions(window);
+    let dob_at = offsets::DOB_OFFSET as usize;
+    let person_u16 =
+        |offset: usize| u16::from_le_bytes([person_raw[offset], person_raw[offset + 1]]);
+    let dob = calendar_date(GameDate {
+        day: person_u16(dob_at) & 0x1FF,
+        year: person_u16(dob_at + 2),
+    })
+    .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
         .map_err(|error| anyhow!("球员 0x{addr:X} 年龄计算失败：{error}"))?;
     Ok(Player {
@@ -107,28 +116,6 @@ fn parse_player(
         ca,
         pa,
         age,
-    })
-}
-
-/// 从球员部分读取 CA、PA 与位置熟悉度。
-fn read_ability_and_positions(player_raw: &[u8]) -> (u16, u16, Vec<String>) {
-    let decode_u16 =
-        |offset: usize| u16::from_le_bytes([player_raw[offset], player_raw[offset + 1]]);
-    let ca = decode_u16(offsets::CA_OFFSET as usize);
-    let pa = decode_u16(offsets::PA_OFFSET as usize);
-    let window = &player_raw
-        [offsets::PLAYER_ATTRIBUTES_BEGIN as usize..offsets::PLAYER_ATTRIBUTES_END as usize];
-    (ca, pa, read_positions(window))
-}
-
-/// 从人员信息块读取生日并换算为公历日期。
-fn read_birth_date(person_raw: &[u8]) -> Result<Date> {
-    let at = offsets::DOB_OFFSET as usize;
-    let decode_u16 =
-        |offset: usize| u16::from_le_bytes([person_raw[offset], person_raw[offset + 1]]);
-    calendar_date(GameDate {
-        day: decode_u16(at) & 0x1FF,
-        year: decode_u16(at + 2),
     })
 }
 
