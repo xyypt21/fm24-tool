@@ -36,6 +36,10 @@ pub(crate) const PLAYER_STRUCT_SIZE: u64 = 0x3E8;
 /// 球员能力值字段偏移。
 pub(crate) const CA_OFFSET: u64 = 0x0200;
 pub(crate) const PA_OFFSET: u64 = 0x0202;
+/// 球员当前球队指针偏移；位于球员部分，不随人员信息块后移。
+pub(crate) const PLAYER_TEAM_OFFSET: u64 = 0x0130;
+/// 球队所属俱乐部指针偏移。
+pub(crate) const TEAM_CLUB_OFFSET: u64 = 0x30;
 /// 位置字段的显示缩写与熟悉度字节偏移，顺序取自 FM24 schema 的 Positions 分类。
 pub(crate) const POSITIONS: [(&str, u64); 15] = [
     ("GK", 0x0208),

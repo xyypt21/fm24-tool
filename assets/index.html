@@ -58,26 +58,6 @@
         <tbody id="deficits-body"></tbody>
       </table>
     </article>
-    <article id="lineup-section" hidden>
-      <h2>候选阵容</h2>
-      <div id="lineup-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>姓名</th>
-              <th>位置</th>
-              <th>年龄</th>
-              <th>CA</th>
-              <th>PA</th>
-              <th>CA 上限</th>
-              <th>预期 CA</th>
-              <th>预期 PA</th>
-            </tr>
-          </thead>
-          <tbody id="lineup-body"></tbody>
-        </table>
-      </div>
-    </article>
     <article id="sell-section" hidden>
       <h2>待卖球员</h2>
       <div id="sell-wrap">
@@ -95,6 +75,26 @@
             </tr>
           </thead>
           <tbody id="sell-body"></tbody>
+        </table>
+      </div>
+    </article>
+    <article id="lineup-section" hidden>
+      <h2>候选阵容</h2>
+      <div id="lineup-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>姓名</th>
+              <th>位置</th>
+              <th>年龄</th>
+              <th>CA</th>
+              <th>PA</th>
+              <th>CA 上限</th>
+              <th>预期 CA</th>
+              <th>预期 PA</th>
+            </tr>
+          </thead>
+          <tbody id="lineup-body"></tbody>
         </table>
       </div>
     </article>
@@ -186,8 +186,8 @@
           nameEl.textContent = `${data.club_name}（${data.player_count} 名球员）`;
           statusEl.textContent = "已连接游戏";
           renderDeficits(data.deficits, data.deficit_threshold);
-          renderLineup(data.lineup);
           renderSellPlayers(data.sell_players);
+          renderLineup(data.lineup);
           renderPlayers(data.players);
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";

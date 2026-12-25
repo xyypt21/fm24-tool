@@ -43,6 +43,9 @@ pub(crate) struct Player {
     /// 球员对象在游戏进程内存中的地址，仅用于内部去重。
     #[serde(skip)]
     pub(crate) addr: u64,
+    /// 是否被租借到所控俱乐部之外的球队。
+    #[serde(skip)]
+    pub(crate) loaned_out: bool,
     pub(crate) name: String,
     pub(crate) positions: Vec<String>,
     pub(crate) ca: u16,
@@ -85,6 +88,7 @@ impl Player {
         let pa_expected = ((age_gap.min(3.0) * 12.0 + f64::from(ca)) as u16).min(pa);
         Self {
             addr,
+            loaned_out: false,
             name,
             positions,
             ca,

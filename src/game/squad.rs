@@ -28,6 +28,10 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec
         offsets::LINKED_TEAMS_END,
         "关联球队",
     )?);
+    let mut clubs = HashSet::from([club]);
+    for &team in &teams {
+        clubs.insert(read_u64(fm, team + offsets::TEAM_CLUB_OFFSET)?);
+    }
     let mut seen = HashSet::new();
     let mut players = Vec::new();
     for team in teams {
@@ -38,7 +42,7 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec
             offsets::PLAYERS_END,
             "球队球员",
         )? {
-            let Some(player) = read_player(fm, addr, today)? else {
+            let Some(player) = read_player(fm, addr, &clubs, today)? else {
                 continue;
             };
             if !seen.insert(player.addr) {
@@ -56,7 +60,13 @@ pub(crate) fn read_players(fm: &FmProcess, club: u64, today: Date) -> Result<Vec
 }
 
 /// 读取单个球员地址；虚拟球员返回 `None`，其他未知类别报错。
-fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>> {
+/// 当前球队所属俱乐部不在所控俱乐部及关联球队俱乐部中时标记为租借在外。
+fn read_player(
+    fm: &FmProcess,
+    addr: u64,
+    clubs: &HashSet<u64>,
+    today: Date,
+) -> Result<Option<Player>> {
     let vtable = read_u64(fm, addr)?;
     let shift = match vtable.checked_sub(fm.gp_base) {
         Some(offsets::PLAYER_VTABLE) => 0,
@@ -70,7 +80,15 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let player_raw = &raw[..size];
     let person_raw = &raw[shift..shift + size];
-    parse_player(fm, addr, player_raw, person_raw, today).map(Some)
+    let mut player = parse_player(fm, addr, player_raw, person_raw, today)?;
+    let team = read_u64(fm, addr + offsets::PLAYER_TEAM_OFFSET)?;
+    let club = if team == 0 {
+        0
+    } else {
+        read_u64(fm, team + offsets::TEAM_CLUB_OFFSET)?
+    };
+    player.loaned_out = !clubs.contains(&club);
+    Ok(Some(player))
 }
 
 /// 从球员部分与人员信息块解析球员字段。

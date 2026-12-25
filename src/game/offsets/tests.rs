@@ -1,11 +1,11 @@
 //! 校验偏移常量与上游 FM24 schema 一致。
 
 use crate::fields::fm24::FM24;
-use crate::fields::{Category, Entity};
+use crate::fields::{Category, Entity, SubRecordParent};
 
 use super::{
     CA_OFFSET, CLUB_NAME_OFFSET, DOB_OFFSET, HUMAN_MANAGER_SHIFT, PA_OFFSET, PLAYER_COACH_SHIFT,
-    PLAYER_STRUCT_SIZE, POSITIONS,
+    PLAYER_STRUCT_SIZE, PLAYER_TEAM_OFFSET, POSITIONS, TEAM_CLUB_OFFSET,
 };
 
 #[test]
@@ -28,6 +28,19 @@ fn schema_offsets_match_fm24_layout() {
         DOB_OFFSET,
         FM24.offset_of("p_dob").expect("p_dob 已映射") as u64
     );
+    let team = FM24
+        .player_sub_records
+        .iter()
+        .find(|record| record.id == "team")
+        .expect("player team 子记录已映射");
+    assert_eq!(PLAYER_TEAM_OFFSET, team.ptr_offset);
+    let club = FM24
+        .player_sub_records
+        .iter()
+        .find(|record| record.id == "club")
+        .expect("player club 子记录已映射");
+    assert!(matches!(club.parent, SubRecordParent::In("team")));
+    assert_eq!(TEAM_CLUB_OFFSET, club.ptr_offset);
 }
 
 #[test]

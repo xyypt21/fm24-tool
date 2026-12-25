@@ -47,7 +47,9 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
             let slots = if position == "GK" { 2 } else { count * 2 + 2 };
             let mut candidates: Vec<&Player> = players
                 .iter()
-                .filter(|player| player.positions.iter().any(|p| p == position))
+                .filter(|player| {
+                    !player.loaned_out && player.positions.iter().any(|p| p == position)
+                })
                 .collect();
             candidates.sort_by(|a, b| {
                 b.ca_expected
@@ -78,13 +80,13 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
 }
 
 /// 统计阵容中各位置的预期 PA 缺口，返回阈值与差值列表：
-/// 先对阵容中的球员按地址去重，取预期 PA 升序后最低 20% 的最后一个值作为阈值；
+/// 先对未租借在外的阵容球员按地址去重，取预期 PA 升序后最低 20% 的最后一个值作为阈值；
 /// 每个位置累加低于阈值的球员的 `阈值 - 预期 PA`，按合计降序返回，合计为 0 的位置省略。
 pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDeficit>) {
     let mut seen = HashSet::new();
     let mut expected: Vec<u16> = lineup
         .iter()
-        .filter(|entry| seen.insert(entry.player.addr))
+        .filter(|entry| !entry.player.loaned_out && seen.insert(entry.player.addr))
         .map(|entry| entry.player.pa_expected)
         .collect();
     if expected.is_empty() {
@@ -98,10 +100,11 @@ pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDefici
             let deficit: u32 = lineup
                 .iter()
                 .filter(|entry| {
-                    entry
-                        .position
-                        .trim_end_matches(|c: char| c.is_ascii_digit())
-                        == position
+                    !entry.player.loaned_out
+                        && entry
+                            .position
+                            .trim_end_matches(|c: char| c.is_ascii_digit())
+                            == position
                 })
                 .map(|entry| u32::from(threshold.saturating_sub(entry.player.pa_expected)))
                 .sum();
@@ -116,23 +119,25 @@ pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDefici
 }
 
 /// 找出待卖球员：达到 `AGE_100` 且不在候选阵容中，或达到 `AGE_90` 但不在候选阵容中
-/// 且预期 PA 低于阈值的球员；保持传入顺序。
+/// 且预期 PA 低于阈值的球员；排除租借在外的球员，结果按年龄降序排列。
 pub(crate) fn find_sell_players(
     players: &[Player],
     lineup: &[LineupPlayer],
     threshold: u16,
 ) -> Vec<Player> {
     let in_lineup: HashSet<u64> = lineup.iter().map(|entry| entry.player.addr).collect();
-    players
+    let mut sell_players: Vec<Player> = players
         .iter()
         .filter(|player| {
-            if in_lineup.contains(&player.addr) {
+            if player.loaned_out || in_lineup.contains(&player.addr) {
                 return false;
             }
             player.age >= AGE_100 || (player.age >= AGE_90 && player.pa_expected < threshold)
         })
         .cloned()
-        .collect()
+        .collect();
+    sell_players.sort_by(|a, b| b.age.total_cmp(&a.age));
+    sell_players
 }
 
 #[cfg(test)]

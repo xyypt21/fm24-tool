@@ -181,6 +181,8 @@ fn roster(addr: u64, name: &str, value: u16, age: f64) -> Player {
 
 #[test]
 fn sell_players_respect_age_lineup_and_threshold() {
+    let mut loaned = roster(9, "外租老龄", 100, 30.0);
+    loaned.loaned_out = true;
     let players = vec![
         roster(1, "老龄未入阵", 100, 24.0),
         roster(2, "老龄入阵", 100, 24.0),
@@ -190,6 +192,7 @@ fn sell_players_respect_age_lineup_and_threshold() {
         roster(6, "临界年龄低预期PA未入阵", 40, 22.0),
         roster(7, "临界年龄低预期PA入阵", 40, 22.0),
         roster(8, "年轻低预期PA", 10, 21.9),
+        loaned,
     ];
     let lineup = vec![
         LineupPlayer {
@@ -213,4 +216,28 @@ fn sell_players_respect_age_lineup_and_threshold() {
         names,
         ["老龄未入阵", "低预期PA未入阵", "临界年龄低预期PA未入阵"]
     );
+}
+
+#[test]
+fn loaned_out_players_are_filtered_out_of_lineup_deficits_and_sell_players() {
+    let active = player("在队", 200, 200, 24.0, &["ST"]);
+    let mut loaned = player("外租", 50, 50, 30.0, &["ST"]);
+    loaned.loaned_out = true;
+    let players = vec![active.clone(), loaned.clone()];
+    assert_eq!(slots(&players), [("ST1".to_string(), "在队".to_string())]);
+
+    let lineup = vec![
+        LineupPlayer {
+            position: "ST1".to_string(),
+            player: active,
+        },
+        LineupPlayer {
+            position: "ST2".to_string(),
+            player: loaned,
+        },
+    ];
+    let (threshold, deficits) = lineup_deficits(&lineup);
+    assert_eq!(threshold, 200);
+    assert!(deficits.is_empty());
+    assert!(find_sell_players(&players, &lineup, threshold).is_empty());
 }
