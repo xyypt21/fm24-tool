@@ -62,5 +62,10 @@ pub(crate) const PLAYER_ATTRIBUTES_END: u64 = POSITIONS[POSITIONS.len() - 1].1 +
 /// 人员信息块字段偏移；从按 shift 切出的人员信息块切片读取。
 pub(crate) const DOB_OFFSET: u64 = 0x02BC;
 
+/// fm.exe 内指向存档对象的静态指针偏移。
+pub(crate) const SAVEGAME_OBJECT_RVA: u64 = 0x63659C0;
+/// 存档对象内读档次数的偏移，每次读档加 1。
+pub(crate) const SAVEGAME_LOADS_OFFSET: u64 = 0xA0;
+
 #[cfg(test)]
 mod tests;

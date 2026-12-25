@@ -5,8 +5,8 @@ use log::info;
 use time::Date;
 
 use super::Club;
-use super::growth::is_month_advanced;
-use super::memory::{read_pointer_vector, read_u64};
+use super::growth::{is_month_advanced, raise_players_ca};
+use super::memory::{read_pointer_vector, read_save_mark, read_u64};
 use super::offsets;
 use super::squad;
 use crate::fields::resolve_sub_ptr;
@@ -18,19 +18,27 @@ pub(crate) struct Session {
     fm: FmProcess,
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Date,
+    /// 上次观察到的读档次数，用于检测是否读档。
+    last_save: u64,
 }
 
 impl Session {
-    /// 附加到运行中的 FM24，校验游戏版本并记录当前游戏日期。
+    /// 附加到运行中的 FM24，校验游戏版本并记录当前游戏日期与读档次数。
     pub(crate) fn attach() -> Result<Self> {
         let fm = FmProcess::attach().map_err(anyhow::Error::msg)?;
         validate_build(fm.build)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let last_game_date = squad::calendar_date(today)?;
-        Ok(Self { fm, last_game_date })
+        let last_save = read_save_mark(&fm)?;
+        Ok(Self {
+            fm,
+            last_game_date,
+            last_save,
+        })
     }
 
-    /// 复用已附加的进程读取人类主教练所控俱乐部及球员，并在月份推进时输出日志。
+    /// 复用已附加的进程读取人类主教练所控俱乐部及球员；月份推进时提升球员 CA，
+    /// 检测到读档时只重置月份基准，等新档进入下个月才提升。
     ///
     /// 沿 fm.exe + root -> 容器 -> 主教练指针数组（仅 1 项）定位人类主教练，
     /// 再按主教练 -> employment -> team -> club 读取所控俱乐部全名及球员。
@@ -63,10 +71,18 @@ impl Session {
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
-        let players = squad::read_players(fm, club, game_date)?;
-        if is_month_advanced(self.last_game_date, game_date)? {
+        let mut players = squad::read_players(fm, club, game_date)?;
+        let save = read_save_mark(fm)?;
+        if save != self.last_save {
             info!(
-                "月份推进：{:04}-{:02} -> {:04}-{:02}",
+                "检测到读档：读档次数 {} -> {save}，重置月份基准",
+                self.last_save
+            );
+            self.last_save = save;
+        } else if is_month_advanced(self.last_game_date, game_date)? {
+            let raised = raise_players_ca(fm, &mut players)?;
+            info!(
+                "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
                 self.last_game_date.year(),
                 self.last_game_date.month() as u8,
                 game_date.year(),
