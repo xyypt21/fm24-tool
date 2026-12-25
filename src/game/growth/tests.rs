@@ -2,7 +2,7 @@
 
 use time::{Date, Month};
 
-use super::{Progress, calculate_ca_limit, check_progress, find_growable_players};
+use super::{Progress, check_progress, find_growable_players};
 use crate::game::Player;
 
 fn date(year: i32, month: u8, day: u8) -> Date {
@@ -59,27 +59,6 @@ fn month_advanced_only_by_one() {
 }
 
 #[test]
-fn ca_limit_depends_on_age() {
-    assert_eq!(calculate_ca_limit(17.9, 50, 100), 70);
-    assert_eq!(calculate_ca_limit(18.0, 50, 100), 80);
-    assert_eq!(calculate_ca_limit(19.9, 50, 100), 80);
-    assert_eq!(calculate_ca_limit(20.0, 50, 100), 90);
-    assert_eq!(calculate_ca_limit(21.9, 50, 100), 90);
-    assert_eq!(calculate_ca_limit(22.0, 50, 100), 100);
-    assert_eq!(calculate_ca_limit(23.9, 50, 100), 100);
-    assert_eq!(calculate_ca_limit(24.0, 50, 100), 50);
-    assert_eq!(calculate_ca_limit(30.0, 150, 100), 150);
-}
-
-#[test]
-fn ca_limit_truncates_percentages() {
-    assert_eq!(calculate_ca_limit(20.0, 100, 199), 179);
-    assert_eq!(calculate_ca_limit(20.0, 100, 198), 178);
-    assert_eq!(calculate_ca_limit(18.0, 100, 199), 159);
-    assert_eq!(calculate_ca_limit(17.9, 100, 199), 139);
-}
-
-#[test]
 fn growable_players_respect_age_limit() {
     let player = |ca, pa, age| Player {
         addr: 0,
@@ -89,16 +68,6 @@ fn growable_players_respect_age_limit() {
         pa,
         age,
     };
-    let grows = |ca, pa, age| !find_growable_players(&[player(ca, pa, age)]).is_empty();
-    assert!(grows(69, 100, 17.9));
-    assert!(!grows(70, 100, 17.9));
-    assert!(grows(79, 100, 18.0));
-    assert!(!grows(80, 100, 18.0));
-    assert!(grows(99, 100, 22.0));
-    assert!(!grows(100, 100, 22.0));
-    assert!(!grows(50, 100, 24.0));
-    assert!(!grows(150, 100, 30.0));
-
     let players = vec![
         player(69, 100, 17.9),
         player(70, 100, 17.9),

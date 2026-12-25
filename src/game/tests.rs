@@ -1,0 +1,47 @@
+//! 球员领域模型的测试。
+
+use super::Player;
+
+fn player(ca: u16, pa: u16, age: f64) -> Player {
+    Player {
+        addr: 0,
+        name: "测试球员".to_string(),
+        positions: Vec::new(),
+        ca,
+        pa,
+        age,
+    }
+}
+
+#[test]
+fn ca_limit_depends_on_age() {
+    assert_eq!(player(50, 100, 17.9).ca_limit(), 70);
+    assert_eq!(player(50, 100, 18.0).ca_limit(), 80);
+    assert_eq!(player(50, 100, 19.9).ca_limit(), 80);
+    assert_eq!(player(50, 100, 20.0).ca_limit(), 90);
+    assert_eq!(player(50, 100, 21.9).ca_limit(), 90);
+    assert_eq!(player(50, 100, 22.0).ca_limit(), 100);
+    assert_eq!(player(50, 100, 23.9).ca_limit(), 100);
+    assert_eq!(player(50, 100, 24.0).ca_limit(), 50);
+    assert_eq!(player(150, 100, 30.0).ca_limit(), 150);
+}
+
+#[test]
+fn ca_limit_truncates_percentages() {
+    assert_eq!(player(100, 199, 20.0).ca_limit(), 179);
+    assert_eq!(player(100, 198, 20.0).ca_limit(), 178);
+    assert_eq!(player(100, 199, 18.0).ca_limit(), 159);
+    assert_eq!(player(100, 199, 17.9).ca_limit(), 139);
+}
+
+#[test]
+fn can_grow_ca_respects_age_limit() {
+    assert!(player(69, 100, 17.9).can_grow_ca());
+    assert!(!player(70, 100, 17.9).can_grow_ca());
+    assert!(player(79, 100, 18.0).can_grow_ca());
+    assert!(!player(80, 100, 18.0).can_grow_ca());
+    assert!(player(99, 100, 22.0).can_grow_ca());
+    assert!(!player(100, 100, 22.0).can_grow_ca());
+    assert!(!player(50, 100, 24.0).can_grow_ca());
+    assert!(!player(150, 100, 30.0).can_grow_ca());
+}

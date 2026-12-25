@@ -58,28 +58,11 @@ pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
     Ok(loads)
 }
 
-/// 按年龄计算 CA 上限：低于 18 岁为 PA 的 70%，18-20 岁为 80%，
-/// 20-22 岁为 90%，22-24 岁为 PA，24 岁及以上为当前 CA（不再增长）；百分比向下截断。
-pub(crate) fn calculate_ca_limit(age: f64, ca: u16, pa: u16) -> u16 {
-    match age {
-        age if age >= 24.0 => ca,
-        age if age >= 22.0 => pa,
-        age if age >= 20.0 => (u32::from(pa) * 90 / 100) as u16,
-        age if age >= 18.0 => (u32::from(pa) * 80 / 100) as u16,
-        _ => (u32::from(pa) * 70 / 100) as u16,
-    }
-}
-
 /// 返回下个月 CA 会提升的球员副本。
 pub(crate) fn find_growable_players(players: &[Player]) -> Vec<Player> {
     players
         .iter()
-        .filter(|player| {
-            player
-                .ca
-                .checked_add(1)
-                .is_some_and(|ca| ca <= calculate_ca_limit(player.age, player.ca, player.pa))
-        })
+        .filter(|player| player.can_grow_ca())
         .cloned()
         .collect()
 }
