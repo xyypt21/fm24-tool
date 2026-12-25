@@ -67,15 +67,17 @@ fn read_player(fm: &FmProcess, addr: u64, today: Date) -> Result<Option<Player>>
     let raw = read_bytes(fm, addr + shift, offsets::PLAYER_STRUCT_SIZE as usize)
         .map_err(|error| anyhow!("球员 0x{addr:X} 读取失败：{error}"))?;
     let name = read_player_name(fm, &raw).ok_or_else(|| anyhow!("球员 0x{addr:X} 缺少姓名"))?;
-    // 球员部分（CA/PA、位置）不随人员信息块后移，位于 `raw` 中的偏移需减去 shift。
-    let raw_offset = |offset: u64| (offset - shift) as usize;
     let decode_u16 = |offset: usize| u16::from_le_bytes([raw[offset], raw[offset + 1]]);
+
+    // 需要减去 shift 的字段：CA/PA 与位置属于球员部分，不随人员信息块后移。
+    let raw_offset = |offset: u64| (offset - shift) as usize;
     let ca = decode_u16(raw_offset(offsets::CA_OFFSET));
     let pa = decode_u16(raw_offset(offsets::PA_OFFSET));
     let attributes = &raw
         [raw_offset(offsets::PLAYER_ATTRIBUTES_BEGIN)..raw_offset(offsets::PLAYER_ATTRIBUTES_END)];
     let positions = read_positions(attributes);
-    // 生日位于人员信息块内，偏移已包含 shift，无需再回退。
+
+    // 无需减去 shift 的字段：生日位于人员信息块内，偏移已相对后移后的读取起点。
     let dob_at = offsets::DOB_OFFSET as usize;
     let dob = calendar_date(GameDate {
         day: decode_u16(dob_at) & 0x1FF,
