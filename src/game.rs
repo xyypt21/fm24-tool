@@ -23,6 +23,8 @@ pub(crate) struct Player {
     pub(crate) name: String,
     pub(crate) positions: Vec<String>,
     pub(crate) ca: u16,
+    /// 按年龄计算的 CA 上限。
+    pub(crate) ca_limit: u16,
     pub(crate) pa: u16,
     /// 年龄（岁），保留一位小数。
     pub(crate) age: f64,
@@ -31,21 +33,19 @@ pub(crate) struct Player {
 impl Player {
     /// 按年龄计算 CA 上限：低于 18 岁为 PA 的 70%，18-20 岁为 80%，
     /// 20-22 岁为 90%，22-24 岁为 PA，24 岁及以上为当前 CA（不再增长）；百分比向下截断。
-    pub(crate) fn ca_limit(&self) -> u16 {
-        match self.age {
-            age if age >= 24.0 => self.ca,
-            age if age >= 22.0 => self.pa,
-            age if age >= 20.0 => (u32::from(self.pa) * 90 / 100) as u16,
-            age if age >= 18.0 => (u32::from(self.pa) * 80 / 100) as u16,
-            _ => (u32::from(self.pa) * 70 / 100) as u16,
+    pub(crate) fn ca_limit_for(age: f64, ca: u16, pa: u16) -> u16 {
+        match age {
+            age if age >= 24.0 => ca,
+            age if age >= 22.0 => pa,
+            age if age >= 20.0 => (u32::from(pa) * 90 / 100) as u16,
+            age if age >= 18.0 => (u32::from(pa) * 80 / 100) as u16,
+            _ => (u32::from(pa) * 70 / 100) as u16,
         }
     }
 
     /// 下个月 CA 是否会按年龄上限提升。
     pub(crate) fn can_grow_ca(&self) -> bool {
-        self.ca
-            .checked_add(1)
-            .is_some_and(|ca| ca <= self.ca_limit())
+        self.ca.checked_add(1).is_some_and(|ca| ca <= self.ca_limit)
     }
 }
 

@@ -8,6 +8,7 @@ fn player(ca: u16, pa: u16, age: f64) -> Player {
         name: "测试球员".to_string(),
         positions: Vec::new(),
         ca,
+        ca_limit: Player::ca_limit_for(age, ca, pa),
         pa,
         age,
     }
@@ -15,23 +16,23 @@ fn player(ca: u16, pa: u16, age: f64) -> Player {
 
 #[test]
 fn ca_limit_depends_on_age() {
-    assert_eq!(player(50, 100, 17.9).ca_limit(), 70);
-    assert_eq!(player(50, 100, 18.0).ca_limit(), 80);
-    assert_eq!(player(50, 100, 19.9).ca_limit(), 80);
-    assert_eq!(player(50, 100, 20.0).ca_limit(), 90);
-    assert_eq!(player(50, 100, 21.9).ca_limit(), 90);
-    assert_eq!(player(50, 100, 22.0).ca_limit(), 100);
-    assert_eq!(player(50, 100, 23.9).ca_limit(), 100);
-    assert_eq!(player(50, 100, 24.0).ca_limit(), 50);
-    assert_eq!(player(150, 100, 30.0).ca_limit(), 150);
+    assert_eq!(Player::ca_limit_for(17.9, 50, 100), 70);
+    assert_eq!(Player::ca_limit_for(18.0, 50, 100), 80);
+    assert_eq!(Player::ca_limit_for(19.9, 50, 100), 80);
+    assert_eq!(Player::ca_limit_for(20.0, 50, 100), 90);
+    assert_eq!(Player::ca_limit_for(21.9, 50, 100), 90);
+    assert_eq!(Player::ca_limit_for(22.0, 50, 100), 100);
+    assert_eq!(Player::ca_limit_for(23.9, 50, 100), 100);
+    assert_eq!(Player::ca_limit_for(24.0, 50, 100), 50);
+    assert_eq!(Player::ca_limit_for(30.0, 150, 100), 150);
 }
 
 #[test]
 fn ca_limit_truncates_percentages() {
-    assert_eq!(player(100, 199, 20.0).ca_limit(), 179);
-    assert_eq!(player(100, 198, 20.0).ca_limit(), 178);
-    assert_eq!(player(100, 199, 18.0).ca_limit(), 159);
-    assert_eq!(player(100, 199, 17.9).ca_limit(), 139);
+    assert_eq!(Player::ca_limit_for(20.0, 100, 199), 179);
+    assert_eq!(Player::ca_limit_for(20.0, 100, 198), 178);
+    assert_eq!(Player::ca_limit_for(18.0, 100, 199), 159);
+    assert_eq!(Player::ca_limit_for(17.9, 100, 199), 139);
 }
 
 #[test]

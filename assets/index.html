@@ -28,6 +28,7 @@
               <th>年龄</th>
               <th>CA</th>
               <th>PA</th>
+              <th>CA 上限</th>
             </tr>
           </thead>
           <tbody id="players-body"></tbody>
@@ -45,7 +46,7 @@
       bodyEl.replaceChildren();
       for (const p of players) {
         const row = bodyEl.insertRow();
-        for (const text of [p.name, p.positions.join(" / "), p.age.toFixed(1), p.ca, p.pa]) {
+        for (const text of [p.name, p.positions.join(" / "), p.age.toFixed(1), p.ca, p.pa, p.ca_limit]) {
           row.insertCell().textContent = text;
         }
       }

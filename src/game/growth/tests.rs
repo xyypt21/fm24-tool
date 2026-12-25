@@ -65,6 +65,7 @@ fn growable_players_respect_age_limit() {
         name: "测试球员".to_string(),
         positions: Vec::new(),
         ca,
+        ca_limit: Player::ca_limit_for(age, ca, pa),
         pa,
         age,
     };

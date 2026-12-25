@@ -100,11 +100,13 @@ fn parse_player(
     .map_err(|error| anyhow!("球员 0x{addr:X} 生日无效：{error}"))?;
     let age = decimal_age(dob, today)
         .map_err(|error| anyhow!("球员 0x{addr:X} 年龄计算失败：{error}"))?;
+    let ca_limit = Player::ca_limit_for(age, ca, pa);
     Ok(Player {
         addr,
         name,
         positions,
         ca,
+        ca_limit,
         pa,
         age,
     })
