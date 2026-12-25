@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        shell: pwsh
+        run: |
+          $failed = $false
+          Get-ChildItem src -Recurse -Filter *.rs | ForEach-Object {
+            & rustfmt --edition 2024 --config skip_children=true --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Build (debug)
+        run: cargo build --locked --color never
+
+      - name: Test
+        run: cargo test --locked --color never
+
+      - name: Rustdoc
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --locked --no-deps --document-private-items --color never
+
+      - name: Clippy (project code)
+        shell: pwsh
+        run: |
+          $output = @(cargo clippy --all-targets --locked --color never --message-format=short 2>&1 | ForEach-Object { "$_" })
+          if ($LASTEXITCODE -ne 0) {
+            $output | Write-Host
+            exit $LASTEXITCODE
+          }
+          $warnings = $output | Where-Object {
+            $_ -match '^(.+?):\d+:\d+: (?:warning|error):' -and
+              $Matches[1] -notmatch 'upstream[\\/]fm-editor'
+          }
+          if ($warnings) {
+            $warnings | Write-Host
+            exit 1
+          }

@@ -18,10 +18,6 @@
 12. **`src/game/upstream.rs`**：用 `#[path]` 原样引入 `upstream/fm-editor` 所需模块，不修改上游内容，并在 rustdoc 中隐藏。
 13. **`upstream/fm-editor/`**：只读上游代码，仅在核对进程附加、schema 偏移、子记录解析或名称读取实现时查看。
 
-## 本地检查
+## 持续集成
 
-`scripts/check.ps1` 依次执行 `src/` 的 rustfmt 检查、debug 构建、测试、rustdoc（警告视为错误）和项目代码 Clippy，排除只读上游代码：
-
-```powershell
-pwsh ./scripts/check.ps1
-```
+GitHub Actions 工作流 `.github/workflows/ci.yml` 在 Windows runner 上依次执行 `src/` 的 rustfmt 检查、debug 构建、测试、rustdoc（警告视为错误）和项目代码 Clippy（排除只读上游代码），在每次 push 和 pull request 时运行。
