@@ -5,7 +5,7 @@ use log::info;
 use time::Date;
 
 use super::Club;
-use super::growth::{is_month_advanced, raise_players_ca, read_save_mark};
+use super::growth::{is_month_advanced, is_reloaded, raise_players_ca};
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
@@ -19,7 +19,7 @@ pub(crate) struct Session {
     /// 上次观察到的游戏日期，用于检测月份推进。
     last_game_date: Date,
     /// 上次观察到的读档次数，用于检测是否读档。
-    last_save: u64,
+    last_save: Option<u64>,
 }
 
 impl Session {
@@ -29,7 +29,8 @@ impl Session {
         validate_build(fm.build)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let last_game_date = squad::calendar_date(today)?;
-        let last_save = read_save_mark(&fm)?;
+        let mut last_save = None;
+        is_reloaded(&fm, &mut last_save)?;
         Ok(Self {
             fm,
             last_game_date,
@@ -72,13 +73,8 @@ impl Session {
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
         let mut players = squad::read_players(fm, club, game_date)?;
-        let save = read_save_mark(fm)?;
-        if save != self.last_save {
-            info!(
-                "检测到读档：读档次数 {} -> {save}，重置月份基准",
-                self.last_save
-            );
-            self.last_save = save;
+        if is_reloaded(fm, &mut self.last_save)? {
+            info!("检测到读档，重置月份基准");
         } else if is_month_advanced(self.last_game_date, game_date)? {
             let raised = raise_players_ca(fm, &mut players)?;
             info!(

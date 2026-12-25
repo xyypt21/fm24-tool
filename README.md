@@ -11,7 +11,7 @@
 5. **`assets/index.html`**：网页前端。使用 Pico CSS，每 10 秒请求 `/api/snapshot`，展示所控俱乐部名称、球员表格、连接状态或错误信息。
 6. **`src/game.rs`**：游戏模块入口与领域模型。声明 growth、memory、offsets、session、squad、upstream 子模块并公开 `Session`；定义 `Club`（全名 `name`、全部球员 `players`）、`Player` 与排序函数 `sort_players`；同时重导出只读上游模块。
 7. **`src/game/session.rs`**：进程会话与俱乐部读取流程。`Session::attach` 只附加一次运行中的 `fm.exe`，当前仅支持上游已记录且指纹固定的 FM24 Epic 构建（`FM24_EPIC`），并记录当前游戏日期与读档次数，后续每次刷新复用同一个 `FmProcess` 读取；读取失败时由监控线程清空会话，下次刷新再重新附加。`Session::read_club` 复用会话中的进程，沿主教练根指针和指针数组定位人类主教练，再经上游 `resolve_sub_ptr` 解析所属俱乐部，读取 `c_full_name`，交给 `squad` 读取球员；每次检查读档次数与游戏月份：检测到读档时只重置月份基准、本次不提升 CA；月份推进 1 个月时调用 `growth::raise_players_ca` 将球员 CA +1（不超过 PA）并输出日志，最后更新日期基准并返回 `Club`。
-8. **`src/game/growth.rs`**：球员成长与读档检测模块。`read_save_mark` 读取当前读档次数（地址无效、读取失败或次数为 0 时报错）；`is_month_advanced` 判断月份推进：同月返回 `false`，恰好下个月返回 `true`（含跨年），其他变化报错；`raise_players_ca` 将 CA +1 后不超过 PA 的球员提升 1，写回游戏内存并回读校验，随后重新排序球员。
+8. **`src/game/growth.rs`**：球员成长与读档检测模块。`is_reloaded` 读取读档次数并与上次基准比较，首次调用只记录基准并返回 `false`，次数变化时更新基准并返回 `true`（地址无效、读取失败或次数为 0 时报错）；`is_month_advanced` 判断月份推进：同月返回 `false`，恰好下个月返回 `true`（含跨年），其他变化报错；`raise_players_ca` 将 CA +1 后不超过 PA 的球员提升 1，写回游戏内存并回读校验，随后重新排序球员。
 9. **`src/game/squad.rs`**：球员读取与日期计算。从俱乐部自有球队和关联球队的球员指针数组读取全部球员，按 vtable 识别类别并跳过虚拟球员；统一按类别计算的人员信息块位移读取 `size + shift` 字节，切出对象开头的球员部分和后移的人员信息块，解析 CA、PA、位置熟悉度、姓名与生日；`calendar_date` 将游戏内年内第几天换算为公历日期，`decimal_age` 用出生至今天数除以 365.25 并向下截断到一位小数得到年龄；最后按 CA、PA 降序及姓名排序。
 10. **`src/game/memory.rs`**：内存读写基础函数。提供 `read_bytes`、`write_bytes`、`read_u16`、`read_u64` 和指针数组读取 `read_pointer_vector`。
 11. **`src/game/offsets.rs`**：全部偏移常量。模块级常量汇总主教练、俱乐部名字段、俱乐部球队、关联球队、球队球员、球员 vtable、球员结构体读取长度、球员字段、位置字段、属性窗口偏移及读档次数偏移；其中 schema 字段值、结构体长度与位置字段表由 `tests.rs` 校验与上游 FM24 布局一致，未覆盖或与实机不一致的偏移放在这里。

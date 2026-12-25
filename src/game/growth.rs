@@ -8,8 +8,8 @@ use super::offsets;
 use super::{Player, sort_players};
 use crate::process::FmProcess;
 
-/// 读取当前读档次数；地址无效、读取失败或次数为 0 时报错。
-pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
+/// 检查读档次数是否相对上次基准发生变化并更新基准；首次调用只建立基准，返回 `false`。
+pub(crate) fn is_reloaded(fm: &FmProcess, last_save: &mut Option<u64>) -> Result<bool> {
     let object = read_u64(fm, fm.gp_base + offsets::SAVEGAME_OBJECT_RVA)?;
     if !(0x10000..0x7FFF_FFFF_FFFF).contains(&object) {
         bail!("存档对象地址无效：0x{object:X}");
@@ -18,7 +18,9 @@ pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
     if loads == 0 {
         bail!("读档次数为 0");
     }
-    Ok(loads)
+    let reloaded = last_save.is_some_and(|previous| previous != loads);
+    *last_save = Some(loads);
+    Ok(reloaded)
 }
 
 /// 检查月份变化：同月返回 `Ok(false)`，恰好下个月返回 `Ok(true)`
