@@ -2,7 +2,7 @@
 
 use time::{Date, Month};
 
-use super::{Progress, can_grow_ca, check_progress, find_growable_players};
+use super::{Progress, check_progress, retain_growable};
 use crate::game::Player;
 
 fn date(year: i32, month: u8, day: u8) -> Date {
@@ -59,29 +59,30 @@ fn month_advanced_only_by_one() {
 }
 
 #[test]
-fn can_grow_ca_respects_age_limit() {
-    let player = |ca, pa, age| Player::new(0, "测试球员".to_string(), Vec::new(), ca, pa, age);
-    assert!(can_grow_ca(&player(69, 100, 17.9)));
-    assert!(!can_grow_ca(&player(70, 100, 17.9)));
-    assert!(can_grow_ca(&player(79, 100, 18.0)));
-    assert!(!can_grow_ca(&player(80, 100, 18.0)));
-    assert!(can_grow_ca(&player(99, 100, 22.0)));
-    assert!(!can_grow_ca(&player(100, 100, 22.0)));
-    assert!(!can_grow_ca(&player(50, 100, 24.0)));
-    assert!(!can_grow_ca(&player(150, 100, 30.0)));
-}
-
-#[test]
 fn growable_players_respect_age_limit() {
     let player = |ca, pa, age| Player::new(0, "测试球员".to_string(), Vec::new(), ca, pa, age);
-    let players = vec![
+    let retained = |ca, pa, age| {
+        let mut players = vec![player(ca, pa, age)];
+        retain_growable(&mut players);
+        !players.is_empty()
+    };
+    assert!(retained(69, 100, 17.9));
+    assert!(!retained(70, 100, 17.9));
+    assert!(retained(79, 100, 18.0));
+    assert!(!retained(80, 100, 18.0));
+    assert!(retained(99, 100, 22.0));
+    assert!(!retained(100, 100, 22.0));
+    assert!(!retained(50, 100, 24.0));
+    assert!(!retained(150, 100, 30.0));
+
+    let mut players = vec![
         player(69, 100, 17.9),
         player(70, 100, 17.9),
         player(50, 100, 24.0),
         player(99, 100, 22.0),
     ];
-    let growable = find_growable_players(&players);
-    let summary: Vec<_> = growable
+    retain_growable(&mut players);
+    let summary: Vec<_> = players
         .iter()
         .map(|player| (player.ca, player.pa, player.age))
         .collect();

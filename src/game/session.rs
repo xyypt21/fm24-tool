@@ -5,9 +5,7 @@ use log::info;
 use time::Date;
 
 use super::Player;
-use super::growth::{
-    Progress, can_grow_ca, check_progress, find_growable_players, raise_players_ca, read_save_mark,
-};
+use super::growth::{Progress, check_progress, raise_players_ca, read_save_mark, retain_growable};
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
@@ -73,8 +71,8 @@ impl Session {
         let name = fm.read_fm_name(name_ptr).map_err(anyhow::Error::msg)?;
         let today = fm.game_date().ok_or_else(|| anyhow!("无法读取游戏日期"))?;
         let game_date = squad::calendar_date(today)?;
-        let players = squad::read_players(fm, club, game_date)?;
-        let mut growable = find_growable_players(&players);
+        let mut players = squad::read_players(fm, club, game_date)?;
+        retain_growable(&mut players);
         let save = read_save_mark(fm)?;
         match check_progress(self.last_save, save, self.last_game_date, game_date)? {
             Progress::Unchanged => {}
@@ -86,7 +84,7 @@ impl Session {
                 self.last_save = save;
             }
             Progress::MonthAdvanced => {
-                let raised = raise_players_ca(fm, &mut growable)?;
+                let raised = raise_players_ca(fm, &mut players)?;
                 info!(
                     "月份推进：{:04}-{:02} -> {:04}-{:02}，提升 {raised} 名球员 CA +1",
                     self.last_game_date.year(),
@@ -94,11 +92,11 @@ impl Session {
                     game_date.year(),
                     game_date.month() as u8
                 );
-                growable.retain(can_grow_ca);
+                retain_growable(&mut players);
             }
         }
         self.last_game_date = game_date;
-        Ok((name, growable))
+        Ok((name, players))
     }
 }
 
