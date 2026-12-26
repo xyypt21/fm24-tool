@@ -190,42 +190,33 @@ fn roster(addr: u64, name: &str, value: u16, age: f64) -> Player {
 }
 
 #[test]
-fn sell_players_respect_age_and_lineup() {
-    let mut loaned = roster(9, "外租老龄", 100, 30.0);
+fn sell_players_require_age_and_expected_pa_below_lineup_minimum() {
+    let mut loaned = roster(9, "外租低预期PA", 10, 30.0);
     loaned.loaned_out = true;
     let players = vec![
-        roster(1, "老龄未入阵", 100, 24.0),
-        roster(2, "老龄入阵", 100, 24.0),
-        roster(3, "临界预期PA", 50, 23.0),
-        roster(4, "低预期PA未入阵", 49, 23.0),
-        roster(5, "低预期PA入阵", 49, 22.0),
-        roster(6, "临界年龄低预期PA未入阵", 40, 22.0),
-        roster(7, "临界年龄低预期PA入阵", 40, 22.0),
-        roster(8, "年轻低预期PA", 10, 21.9),
+        roster(1, "等于阵容最低预期PA", 50, 24.0),
+        roster(2, "低于阵容最低预期PA", 49, 23.0),
+        roster(3, "临界年龄低于最低预期PA", 49, 22.0),
+        roster(4, "年轻低于最低预期PA", 10, 21.9),
+        roster(5, "入阵球员", 100, 24.0),
         loaned,
     ];
     let lineup = vec![
         LineupPlayer {
             position: "GK1".to_string(),
-            player: players[1].clone(),
+            player: roster(6, "阵容高预期PA", 100, 24.0),
         },
         LineupPlayer {
             position: "DC1".to_string(),
-            player: players[4].clone(),
-        },
-        LineupPlayer {
-            position: "DC2".to_string(),
-            player: players[6].clone(),
+            player: roster(7, "阵容最低预期PA", 50, 24.0),
         },
     ];
     let names: Vec<_> = find_sell_players(&players, &lineup)
         .into_iter()
         .map(|player| player.name)
         .collect();
-    assert_eq!(
-        names,
-        ["老龄未入阵", "临界预期PA", "低预期PA未入阵", "临界年龄低预期PA未入阵"]
-    );
+    assert_eq!(names, ["低于阵容最低预期PA", "临界年龄低于最低预期PA"]);
+    assert!(find_sell_players(&players, &[]).is_empty());
 }
 
 #[test]

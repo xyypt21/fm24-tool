@@ -5,8 +5,6 @@
 //! 每个位置先选预期 CA 最高的球员（门将 1 人、其他位置 2 * 首发人数 人），
 //! 再从剩余球员中选满预期 PA 最高的球员（门将 1 人、其他位置 2 人）。
 
-use std::collections::HashSet;
-
 use serde::Serialize;
 
 use super::{AGE_90, Player};
@@ -116,14 +114,21 @@ pub(crate) fn position_averages(lineup: &[LineupPlayer]) -> Vec<PositionAverage>
     averages
 }
 
-/// 找出待卖球员：达到 `AGE_90` 且不在候选阵容中的球员；
-/// 排除租借在外的球员，结果按年龄降序排列。
+/// 找出待卖球员：达到 `AGE_90` 且预期 PA 低于候选阵容最低预期 PA 的球员；
+/// 排除租借在外的球员，结果按年龄降序排列；候选阵容为空时没有待卖球员。
 pub(crate) fn find_sell_players(players: &[Player], lineup: &[LineupPlayer]) -> Vec<Player> {
-    let in_lineup: HashSet<u64> = lineup.iter().map(|entry| entry.player.addr).collect();
+    let Some(min_pa_expected) = lineup
+        .iter()
+        .filter(|entry| !entry.player.loaned_out)
+        .map(|entry| entry.player.pa_expected)
+        .min()
+    else {
+        return Vec::new();
+    };
     let mut sell_players: Vec<Player> = players
         .iter()
         .filter(|player| {
-            !player.loaned_out && !in_lineup.contains(&player.addr) && player.age >= AGE_90
+            !player.loaned_out && player.age >= AGE_90 && player.pa_expected < min_pa_expected
         })
         .cloned()
         .collect();
