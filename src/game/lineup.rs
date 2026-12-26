@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use serde::Serialize;
 
-use super::{AGE_90, AGE_100, Player};
+use super::{AGE_90, Player};
 
 /// 阵型位置及该位置的首发人数。
 const LINEUP_POSITIONS: [(&str, usize); 9] = [
@@ -124,8 +124,8 @@ pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDefici
     (threshold, deficits)
 }
 
-/// 找出待卖球员：达到 `AGE_100` 且不在候选阵容中，或达到 `AGE_90` 但不在候选阵容中
-/// 且预期 PA 低于阈值的球员；排除租借在外的球员，结果按年龄降序排列。
+/// 找出待卖球员：达到 `AGE_90`、预期 PA 低于阈值且不在候选阵容中的球员；
+/// 排除租借在外的球员，结果按年龄降序排列。
 pub(crate) fn find_sell_players(
     players: &[Player],
     lineup: &[LineupPlayer],
@@ -138,7 +138,7 @@ pub(crate) fn find_sell_players(
             if player.loaned_out || in_lineup.contains(&player.addr) {
                 return false;
             }
-            player.age >= AGE_100 || (player.age >= AGE_90 && player.pa_expected < threshold)
+            player.age >= AGE_90 && player.pa_expected < threshold
         })
         .cloned()
         .collect();

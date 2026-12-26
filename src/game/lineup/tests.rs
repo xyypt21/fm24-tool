@@ -212,10 +212,7 @@ fn sell_players_respect_age_lineup_and_threshold() {
         .into_iter()
         .map(|player| player.name)
         .collect();
-    assert_eq!(
-        names,
-        ["老龄未入阵", "低预期PA未入阵", "临界年龄低预期PA未入阵"]
-    );
+    assert_eq!(names, ["低预期PA未入阵", "临界年龄低预期PA未入阵"]);
 }
 
 #[test]
