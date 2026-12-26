@@ -14,16 +14,16 @@ const AGE_90: f64 = 22.0;
 /// 22-24 岁时 CA 上限为 PA；达到 24 岁后 CA 不再增长。
 const AGE_100: f64 = 24.0;
 
-pub(crate) use lineup::{LineupPlayer, PositionAverage};
+pub(crate) use lineup::{LineupPlayer, PositionDifference};
 pub(crate) use session::Session;
 
-/// 会话读取结果：俱乐部全名、全部球员人数、候选阵容、位置平均预期 PA、待卖球员、可提升球员。
+/// 会话读取结果：俱乐部全名、全部球员人数、候选阵容、位置平均预期 PA 差值、待卖球员、可提升球员。
 #[derive(Debug)]
 pub(crate) struct ClubData {
     pub(crate) club_name: String,
     pub(crate) player_count: usize,
     pub(crate) lineup: Vec<LineupPlayer>,
-    pub(crate) position_averages: Vec<PositionAverage>,
+    pub(crate) position_differences: Vec<PositionDifference>,
     pub(crate) sell_players: Vec<Player>,
     pub(crate) players: Vec<Player>,
 }

@@ -7,7 +7,7 @@ use time::Date;
 use super::ClubData;
 use super::Player;
 use super::growth::{Progress, check_progress, raise_players_ca, read_save_mark};
-use super::lineup::{build_lineup, find_sell_players, position_averages};
+use super::lineup::{build_lineup, find_sell_players, position_differences};
 use super::memory::{read_pointer_vector, read_u64};
 use super::offsets;
 use super::squad;
@@ -77,7 +77,7 @@ impl Session {
         let players = squad::read_players(fm, club, game_date)?;
         let player_count = players.len();
         let lineup = build_lineup(&players);
-        let position_averages = position_averages(&lineup);
+        let position_differences = position_differences(&lineup);
         let sell_players = find_sell_players(&players, &lineup);
         let mut growable_players: Vec<Player> =
             players.into_iter().filter(Player::can_grow_ca).collect();
@@ -107,7 +107,7 @@ impl Session {
             club_name: name,
             player_count,
             lineup,
-            position_averages,
+            position_differences,
             sell_players,
             players: growable_players,
         })

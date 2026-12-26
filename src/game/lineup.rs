@@ -5,6 +5,8 @@
 //! 每个位置先选预期 CA 最高的球员（门将 1 人、其他位置 2 * 首发人数 人），
 //! 再从剩余球员中选满预期 PA 最高的球员（门将 1 人、其他位置 2 人）。
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 
 use super::{AGE_90, Player};
@@ -30,11 +32,11 @@ pub(crate) struct LineupPlayer {
     pub(crate) player: Player,
 }
 
-/// 一个位置候选阵容球员的平均预期 PA。
+/// 一个位置的平均预期 PA 与阵容平均预期 PA 的差值。
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct PositionAverage {
+pub(crate) struct PositionDifference {
     pub(crate) position: String,
-    pub(crate) average_pa_expected: f64,
+    pub(crate) difference: f64,
 }
 
 /// 按位置从全部球员中挑选候选阵容，结果按位置顺序排列；同一球员可出现在多个位置。
@@ -84,9 +86,24 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
         .collect()
 }
 
-/// 计算每个位置候选阵容球员的平均预期 PA，按平均值升序排列；没有球员的位置省略。
-pub(crate) fn position_averages(lineup: &[LineupPlayer]) -> Vec<PositionAverage> {
-    let mut averages: Vec<PositionAverage> = LINEUP_POSITIONS
+/// 计算每个位置候选阵容球员的平均预期 PA 与去重后阵容整体平均预期 PA 的差值，
+/// 按差值升序排列；没有球员的位置省略。
+pub(crate) fn position_differences(lineup: &[LineupPlayer]) -> Vec<PositionDifference> {
+    let mut seen = HashSet::new();
+    let mut all_sum = 0u64;
+    let mut all_count = 0usize;
+    for entry in lineup
+        .iter()
+        .filter(|entry| !entry.player.loaned_out && seen.insert(entry.player.addr))
+    {
+        all_sum += u64::from(entry.player.pa_expected);
+        all_count += 1;
+    }
+    if all_count == 0 {
+        return Vec::new();
+    }
+    let overall_average = all_sum as f64 / all_count as f64;
+    let mut differences: Vec<PositionDifference> = LINEUP_POSITIONS
         .iter()
         .filter_map(|&(position, _)| {
             let values: Vec<u16> = lineup
@@ -104,14 +121,15 @@ pub(crate) fn position_averages(lineup: &[LineupPlayer]) -> Vec<PositionAverage>
                 return None;
             }
             let sum: u64 = values.iter().map(|&value| u64::from(value)).sum();
-            Some(PositionAverage {
+            let average = sum as f64 / values.len() as f64;
+            Some(PositionDifference {
                 position: position.to_string(),
-                average_pa_expected: sum as f64 / values.len() as f64,
+                difference: average - overall_average,
             })
         })
         .collect();
-    averages.sort_by(|a, b| a.average_pa_expected.total_cmp(&b.average_pa_expected));
-    averages
+    differences.sort_by(|a, b| a.difference.total_cmp(&b.difference));
+    differences
 }
 
 /// 找出待卖球员：达到 `AGE_90` 且预期 PA 低于候选阵容最低预期 PA 的球员；

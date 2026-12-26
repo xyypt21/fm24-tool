@@ -1,7 +1,7 @@
 //! 阵容挑选的测试。
 
 use super::{
-    LineupPlayer, PositionAverage, build_lineup, find_sell_players, position_averages,
+    LineupPlayer, PositionDifference, build_lineup, find_sell_players, position_differences,
 };
 use crate::game::Player;
 
@@ -136,7 +136,7 @@ fn entry(addr: u64, position: &str, expected_pa: u16) -> LineupPlayer {
 }
 
 #[test]
-fn position_averages_are_sorted_ascending() {
+fn position_differences_use_deduplicated_overall_average_and_sort_ascending() {
     let lineup = vec![
         entry(1, "DC1", 5),
         entry(2, "DC2", 10),
@@ -155,34 +155,29 @@ fn position_averages_are_sorted_ascending() {
         entry(15, "ST1", 75),
         entry(1, "DM3", 5),
     ];
-    let summary: Vec<(String, f64)> = position_averages(&lineup)
+    let summary: Vec<(String, f64)> = position_differences(&lineup)
         .into_iter()
-        .map(
-            |PositionAverage {
-                 position,
-                 average_pa_expected,
-             }| (position, average_pa_expected),
-        )
+        .map(|PositionDifference { position, difference }| (position, difference))
         .collect();
     assert_eq!(
         summary,
         [
-            ("DC".to_string(), 17.5),
-            ("DM".to_string(), 40.0),
-            ("DL".to_string(), 42.5),
-            ("GK".to_string(), 67.5),
-            ("ST".to_string(), 75.0),
+            ("DC".to_string(), -22.5),
+            ("DM".to_string(), 0.0),
+            ("DL".to_string(), 2.5),
+            ("GK".to_string(), 27.5),
+            ("ST".to_string(), 35.0),
         ]
     );
 }
 
 #[test]
-fn empty_positions_are_omitted_from_position_averages() {
-    assert!(position_averages(&[]).is_empty());
-    let averages = position_averages(&[entry(1, "GK1", 100), entry(2, "GK2", 101)]);
-    assert_eq!(averages.len(), 1);
-    assert_eq!(averages[0].position, "GK");
-    assert_eq!(averages[0].average_pa_expected, 100.5);
+fn empty_positions_are_omitted_from_position_differences() {
+    assert!(position_differences(&[]).is_empty());
+    let differences = position_differences(&[entry(1, "GK1", 100), entry(2, "GK2", 101)]);
+    assert_eq!(differences.len(), 1);
+    assert_eq!(differences[0].position, "GK");
+    assert_eq!(differences[0].difference, 0.0);
 }
 
 fn roster(addr: u64, name: &str, value: u16, age: f64) -> Player {
@@ -220,7 +215,7 @@ fn sell_players_require_age_and_expected_pa_below_lineup_minimum() {
 }
 
 #[test]
-fn loaned_out_players_are_filtered_out_of_position_averages_and_sell_players() {
+fn loaned_out_players_are_filtered_out_of_position_differences_and_sell_players() {
     let active = player("在队", 200, 200, 24.0, &["ST"]);
     let mut loaned = player("外租", 50, 50, 30.0, &["ST"]);
     loaned.loaned_out = true;
@@ -237,9 +232,9 @@ fn loaned_out_players_are_filtered_out_of_position_averages_and_sell_players() {
             player: loaned,
         },
     ];
-    let averages = position_averages(&lineup);
-    assert_eq!(averages.len(), 1);
-    assert_eq!(averages[0].position, "ST");
-    assert_eq!(averages[0].average_pa_expected, 200.0);
+    let differences = position_differences(&lineup);
+    assert_eq!(differences.len(), 1);
+    assert_eq!(differences[0].position, "ST");
+    assert_eq!(differences[0].difference, 0.0);
     assert!(find_sell_players(&players, &lineup).is_empty());
 }
