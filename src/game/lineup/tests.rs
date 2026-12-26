@@ -1,6 +1,8 @@
 //! 阵容挑选的测试。
 
-use super::{LineupDeficit, LineupPlayer, build_lineup, find_sell_players, lineup_deficits};
+use super::{
+    LineupPlayer, PositionAverage, build_lineup, find_sell_players, position_averages,
+};
 use crate::game::Player;
 
 fn player(name: &str, ca: u16, pa: u16, age: f64, positions: &[&str]) -> Player {
@@ -134,7 +136,7 @@ fn entry(addr: u64, position: &str, expected_pa: u16) -> LineupPlayer {
 }
 
 #[test]
-fn deficits_use_lower_twenty_percent_threshold_and_sum_by_position() {
+fn position_averages_are_sorted_ascending() {
     let lineup = vec![
         entry(1, "DC1", 5),
         entry(2, "DC2", 10),
@@ -153,30 +155,34 @@ fn deficits_use_lower_twenty_percent_threshold_and_sum_by_position() {
         entry(15, "ST1", 75),
         entry(1, "DM3", 5),
     ];
-    let (threshold, summary): (u16, Vec<_>) = {
-        let (threshold, deficits) = lineup_deficits(&lineup);
-        let summary = deficits
-            .into_iter()
-            .map(|LineupDeficit { position, deficit }| (position, deficit))
-            .collect::<Vec<_>>();
-        (threshold, summary)
-    };
-    assert_eq!(threshold, 16);
-    assert_eq!(summary, [("DC".to_string(), 18), ("DM".to_string(), 11)]);
+    let summary: Vec<(String, f64)> = position_averages(&lineup)
+        .into_iter()
+        .map(
+            |PositionAverage {
+                 position,
+                 average_pa_expected,
+             }| (position, average_pa_expected),
+        )
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("DC".to_string(), 17.5),
+            ("DM".to_string(), 40.0),
+            ("DL".to_string(), 42.5),
+            ("GK".to_string(), 67.5),
+            ("ST".to_string(), 75.0),
+        ]
+    );
 }
 
 #[test]
-fn threshold_increment_includes_players_equal_to_cutoff() {
-    let (threshold, deficits) = lineup_deficits(&[]);
-    assert_eq!(threshold, 0);
-    assert!(deficits.is_empty());
-    let (threshold, deficits) = lineup_deficits(&[entry(1, "GK1", 100), entry(2, "GK2", 100)]);
-    assert_eq!(threshold, 101);
-    let summary: Vec<_> = deficits
-        .into_iter()
-        .map(|LineupDeficit { position, deficit }| (position, deficit))
-        .collect();
-    assert_eq!(summary, [("GK".to_string(), 2)]);
+fn empty_positions_are_omitted_from_position_averages() {
+    assert!(position_averages(&[]).is_empty());
+    let averages = position_averages(&[entry(1, "GK1", 100), entry(2, "GK2", 101)]);
+    assert_eq!(averages.len(), 1);
+    assert_eq!(averages[0].position, "GK");
+    assert_eq!(averages[0].average_pa_expected, 100.5);
 }
 
 fn roster(addr: u64, name: &str, value: u16, age: f64) -> Player {
@@ -184,7 +190,7 @@ fn roster(addr: u64, name: &str, value: u16, age: f64) -> Player {
 }
 
 #[test]
-fn sell_players_respect_age_lineup_and_threshold() {
+fn sell_players_respect_age_and_lineup() {
     let mut loaned = roster(9, "外租老龄", 100, 30.0);
     loaned.loaned_out = true;
     let players = vec![
@@ -212,15 +218,18 @@ fn sell_players_respect_age_lineup_and_threshold() {
             player: players[6].clone(),
         },
     ];
-    let names: Vec<_> = find_sell_players(&players, &lineup, 50)
+    let names: Vec<_> = find_sell_players(&players, &lineup)
         .into_iter()
         .map(|player| player.name)
         .collect();
-    assert_eq!(names, ["低预期PA未入阵", "临界年龄低预期PA未入阵"]);
+    assert_eq!(
+        names,
+        ["老龄未入阵", "临界预期PA", "低预期PA未入阵", "临界年龄低预期PA未入阵"]
+    );
 }
 
 #[test]
-fn loaned_out_players_are_filtered_out_of_lineup_deficits_and_sell_players() {
+fn loaned_out_players_are_filtered_out_of_position_averages_and_sell_players() {
     let active = player("在队", 200, 200, 24.0, &["ST"]);
     let mut loaned = player("外租", 50, 50, 30.0, &["ST"]);
     loaned.loaned_out = true;
@@ -237,12 +246,9 @@ fn loaned_out_players_are_filtered_out_of_lineup_deficits_and_sell_players() {
             player: loaned,
         },
     ];
-    let (threshold, deficits) = lineup_deficits(&lineup);
-    assert_eq!(threshold, 201);
-    let summary: Vec<_> = deficits
-        .into_iter()
-        .map(|LineupDeficit { position, deficit }| (position, deficit))
-        .collect();
-    assert_eq!(summary, [("ST".to_string(), 1)]);
-    assert!(find_sell_players(&players, &lineup, threshold).is_empty());
+    let averages = position_averages(&lineup);
+    assert_eq!(averages.len(), 1);
+    assert_eq!(averages[0].position, "ST");
+    assert_eq!(averages[0].average_pa_expected, 200.0);
+    assert!(find_sell_players(&players, &lineup).is_empty());
 }

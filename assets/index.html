@@ -46,16 +46,16 @@
         <small id="status"></small>
       </header>
     </article>
-    <article id="deficits-section" hidden>
-      <h2 id="deficits-title">买人位置</h2>
+    <article id="averages-section" hidden>
+      <h2>买人位置</h2>
       <table>
         <thead>
           <tr>
             <th>位置</th>
-            <th>差值</th>
+            <th>平均预期 PA</th>
           </tr>
         </thead>
-        <tbody id="deficits-body"></tbody>
+        <tbody id="averages-body"></tbody>
       </table>
     </article>
     <article id="sell-section" hidden>
@@ -122,9 +122,8 @@
   <script>
     const nameEl = document.getElementById("club-name");
     const statusEl = document.getElementById("status");
-    const deficitsSectionEl = document.getElementById("deficits-section");
-    const deficitsTitleEl = document.getElementById("deficits-title");
-    const deficitsBodyEl = document.getElementById("deficits-body");
+    const averagesSectionEl = document.getElementById("averages-section");
+    const averagesBodyEl = document.getElementById("averages-body");
     const lineupSectionEl = document.getElementById("lineup-section");
     const sellSectionEl = document.getElementById("sell-section");
     const playersSectionEl = document.getElementById("players-section");
@@ -132,16 +131,15 @@
     const sellBodyEl = document.getElementById("sell-body");
     const bodyEl = document.getElementById("players-body");
 
-    function renderDeficits(deficits, threshold) {
-      deficitsBodyEl.replaceChildren();
-      for (const d of deficits) {
-        const row = deficitsBodyEl.insertRow();
-        for (const text of [d.position, d.deficit]) {
+    function renderAverages(averages) {
+      averagesBodyEl.replaceChildren();
+      for (const entry of averages) {
+        const row = averagesBodyEl.insertRow();
+        for (const text of [entry.position, entry.average_pa_expected.toFixed(1)]) {
           row.insertCell().textContent = text;
         }
       }
-      deficitsTitleEl.textContent = `买人位置（预期 PA 阈值：${threshold}）`;
-      deficitsSectionEl.hidden = deficits.length === 0;
+      averagesSectionEl.hidden = averages.length === 0;
     }
 
     function renderLineup(lineup) {
@@ -185,21 +183,21 @@
         if (data.state === "ready") {
           nameEl.textContent = `${data.club_name}（${data.player_count} 名球员）`;
           statusEl.textContent = "已连接游戏";
-          renderDeficits(data.deficits, data.deficit_threshold);
+          renderAverages(data.position_averages);
           renderSellPlayers(data.sell_players);
           renderLineup(data.lineup);
           renderPlayers(data.players);
         } else if (data.state === "failed") {
           nameEl.textContent = "未连接到游戏";
           statusEl.textContent = data.error;
-          deficitsSectionEl.hidden = true;
+          averagesSectionEl.hidden = true;
           lineupSectionEl.hidden = true;
           sellSectionEl.hidden = true;
           playersSectionEl.hidden = true;
         } else {
           nameEl.textContent = "加载中…";
           statusEl.textContent = "";
-          deficitsSectionEl.hidden = true;
+          averagesSectionEl.hidden = true;
           lineupSectionEl.hidden = true;
           sellSectionEl.hidden = true;
           playersSectionEl.hidden = true;
@@ -207,7 +205,7 @@
       } catch (error) {
         nameEl.textContent = "无法读取状态";
         statusEl.textContent = String(error);
-        deficitsSectionEl.hidden = true;
+        averagesSectionEl.hidden = true;
         lineupSectionEl.hidden = true;
         sellSectionEl.hidden = true;
         playersSectionEl.hidden = true;

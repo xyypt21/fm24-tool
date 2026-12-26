@@ -5,7 +5,6 @@
 //! 每个位置先选预期 CA 最高的球员（门将 1 人、其他位置 2 * 首发人数 人），
 //! 再从剩余球员中选满预期 PA 最高的球员（门将 1 人、其他位置 2 人）。
 
-use std::cmp::Reverse;
 use std::collections::HashSet;
 
 use serde::Serialize;
@@ -33,11 +32,11 @@ pub(crate) struct LineupPlayer {
     pub(crate) player: Player,
 }
 
-/// 一个位置低于阵容预期 PA 阈值的差值合计。
+/// 一个位置候选阵容球员的平均预期 PA。
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct LineupDeficit {
+pub(crate) struct PositionAverage {
     pub(crate) position: String,
-    pub(crate) deficit: u32,
+    pub(crate) average_pa_expected: f64,
 }
 
 /// 按位置从全部球员中挑选候选阵容，结果按位置顺序排列；同一球员可出现在多个位置。
@@ -87,25 +86,12 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
         .collect()
 }
 
-/// 统计阵容中各位置的预期 PA 缺口，返回阈值与差值列表：
-/// 先对未租借在外的阵容球员按地址去重，取预期 PA 升序后最低 20% 的最后一个值并加 1 作为阈值；
-/// 每个位置累加低于阈值的球员的 `阈值 - 预期 PA`，按合计降序返回，合计为 0 的位置省略。
-pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDeficit>) {
-    let mut seen = HashSet::new();
-    let mut expected: Vec<u16> = lineup
-        .iter()
-        .filter(|entry| !entry.player.loaned_out && seen.insert(entry.player.addr))
-        .map(|entry| entry.player.pa_expected)
-        .collect();
-    if expected.is_empty() {
-        return (0, Vec::new());
-    }
-    expected.sort_unstable();
-    let threshold = expected[(expected.len() * 20 / 100).saturating_sub(1)].saturating_add(1);
-    let mut deficits: Vec<LineupDeficit> = LINEUP_POSITIONS
+/// 计算每个位置候选阵容球员的平均预期 PA，按平均值升序排列；没有球员的位置省略。
+pub(crate) fn position_averages(lineup: &[LineupPlayer]) -> Vec<PositionAverage> {
+    let mut averages: Vec<PositionAverage> = LINEUP_POSITIONS
         .iter()
         .filter_map(|&(position, _)| {
-            let deficit: u32 = lineup
+            let values: Vec<u16> = lineup
                 .iter()
                 .filter(|entry| {
                     !entry.player.loaned_out
@@ -114,33 +100,30 @@ pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDefici
                             .trim_end_matches(|c: char| c.is_ascii_digit())
                             == position
                 })
-                .map(|entry| u32::from(threshold.saturating_sub(entry.player.pa_expected)))
-                .sum();
-            (deficit > 0).then(|| LineupDeficit {
+                .map(|entry| entry.player.pa_expected)
+                .collect();
+            if values.is_empty() {
+                return None;
+            }
+            let sum: u64 = values.iter().map(|&value| u64::from(value)).sum();
+            Some(PositionAverage {
                 position: position.to_string(),
-                deficit,
+                average_pa_expected: sum as f64 / values.len() as f64,
             })
         })
         .collect();
-    deficits.sort_by_key(|entry| Reverse(entry.deficit));
-    (threshold, deficits)
+    averages.sort_by(|a, b| a.average_pa_expected.total_cmp(&b.average_pa_expected));
+    averages
 }
 
-/// 找出待卖球员：达到 `AGE_90`、预期 PA 低于阈值且不在候选阵容中的球员；
+/// 找出待卖球员：达到 `AGE_90` 且不在候选阵容中的球员；
 /// 排除租借在外的球员，结果按年龄降序排列。
-pub(crate) fn find_sell_players(
-    players: &[Player],
-    lineup: &[LineupPlayer],
-    threshold: u16,
-) -> Vec<Player> {
+pub(crate) fn find_sell_players(players: &[Player], lineup: &[LineupPlayer]) -> Vec<Player> {
     let in_lineup: HashSet<u64> = lineup.iter().map(|entry| entry.player.addr).collect();
     let mut sell_players: Vec<Player> = players
         .iter()
         .filter(|player| {
-            if player.loaned_out || in_lineup.contains(&player.addr) {
-                return false;
-            }
-            player.age >= AGE_90 && player.pa_expected < threshold
+            !player.loaned_out && !in_lineup.contains(&player.addr) && player.age >= AGE_90
         })
         .cloned()
         .collect();

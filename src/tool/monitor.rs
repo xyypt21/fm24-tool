@@ -8,7 +8,7 @@ use anyhow::Result;
 use arc_swap::ArcSwap;
 use serde::Serialize;
 
-use crate::game::{ClubData, LineupDeficit, LineupPlayer, Player, Session};
+use crate::game::{ClubData, LineupPlayer, Player, PositionAverage, Session};
 
 /// 刷新间隔。
 const REFRESH_INTERVAL: Duration = Duration::from_secs(10);
@@ -20,13 +20,12 @@ pub(crate) enum SnapshotState {
     /// 尚未完成首次读取。
     #[default]
     Loading,
-    /// 读取成功，包含所控俱乐部全名、全部球员人数、候选阵容、差值统计及阈值、待卖球员与仍可提升 CA 的球员。
+    /// 读取成功，包含所控俱乐部全名、全部球员人数、候选阵容、位置平均预期 PA、待卖球员与仍可提升 CA 的球员。
     Ready {
         club_name: String,
         player_count: usize,
         lineup: Vec<LineupPlayer>,
-        deficit_threshold: u16,
-        deficits: Vec<LineupDeficit>,
+        position_averages: Vec<PositionAverage>,
         sell_players: Vec<Player>,
         players: Vec<Player>,
     },
@@ -46,8 +45,7 @@ pub(crate) fn spawn() -> Arc<ArcSwap<SnapshotState>> {
                     club_name: data.club_name,
                     player_count: data.player_count,
                     lineup: data.lineup,
-                    deficit_threshold: data.deficit_threshold,
-                    deficits: data.deficits,
+                    position_averages: data.position_averages,
                     sell_players: data.sell_players,
                     players: data.players,
                 },
