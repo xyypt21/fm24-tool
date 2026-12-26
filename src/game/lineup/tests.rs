@@ -77,10 +77,10 @@ fn lineup_picks_expected_ca_then_expected_pa() {
         dc,
         [
             ("DC1".to_string(), "A".to_string()),
-            ("DC2".to_string(), "F".to_string()),
-            ("DC3".to_string(), "B".to_string()),
-            ("DC4".to_string(), "C".to_string()),
-            ("DC5".to_string(), "D".to_string()),
+            ("DC2".to_string(), "B".to_string()),
+            ("DC3".to_string(), "C".to_string()),
+            ("DC4".to_string(), "D".to_string()),
+            ("DC5".to_string(), "F".to_string()),
             ("DC6".to_string(), "E".to_string()),
         ]
     );

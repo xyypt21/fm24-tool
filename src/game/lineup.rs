@@ -2,7 +2,8 @@
 //!
 //! 阵型包含 11 个位置：1GK、1DL、2DC、1DR、2DM、1AML、1AMC、1AMR、1ST。
 //! 门将固定 2 个空位，其他位置空位数为人数 * 2 + 2；
-//! 每个位置按排名轮选：先选剩余球员中预期 CA 最高的人，再选剩余球员中预期 PA 最高的人，交替直到填满。
+//! 每个位置先选预期 CA 最高的球员（门将 1 人、其他位置 2 * 首发人数 人），
+//! 再从剩余球员中选满预期 PA 最高的球员（门将 1 人、其他位置 2 人）。
 
 use std::cmp::Reverse;
 use std::collections::HashSet;
@@ -45,6 +46,7 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
         .iter()
         .flat_map(|&(position, count)| {
             let slots = if position == "GK" { 2 } else { count * 2 + 2 };
+            let ca_slots = if position == "GK" { 1 } else { count * 2 };
             let mut candidates: Vec<&Player> = players
                 .iter()
                 .filter(|player| {
@@ -53,7 +55,7 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
                 .collect();
             let mut picked = Vec::with_capacity(candidates.len().min(slots));
             while picked.len() < slots && !candidates.is_empty() {
-                let by_ca = picked.len() % 2 == 0;
+                let by_ca = picked.len() < ca_slots;
                 let index = candidates
                     .iter()
                     .enumerate()
