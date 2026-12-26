@@ -52,6 +52,7 @@
         <thead>
           <tr>
             <th>位置</th>
+            <th>平均预期 PA</th>
             <th>相对阵容平均预期 PA 差值</th>
           </tr>
         </thead>
@@ -135,7 +136,7 @@
       differencesBodyEl.replaceChildren();
       for (const entry of differences) {
         const row = differencesBodyEl.insertRow();
-        for (const text of [entry.position, entry.difference.toFixed(1)]) {
+        for (const text of [entry.position, entry.average_pa_expected.toFixed(1), entry.difference.toFixed(1)]) {
           row.insertCell().textContent = text;
         }
       }

@@ -155,18 +155,24 @@ fn position_differences_use_deduplicated_overall_average_and_sort_ascending() {
         entry(15, "ST1", 75),
         entry(1, "DM3", 5),
     ];
-    let summary: Vec<(String, f64)> = position_differences(&lineup)
+    let summary: Vec<(String, f64, f64)> = position_differences(&lineup)
         .into_iter()
-        .map(|PositionDifference { position, difference }| (position, difference))
+        .map(
+            |PositionDifference {
+                 position,
+                 average_pa_expected,
+                 difference,
+             }| (position, average_pa_expected, difference),
+        )
         .collect();
     assert_eq!(
         summary,
         [
-            ("DC".to_string(), -22.5),
-            ("DM".to_string(), 0.0),
-            ("DL".to_string(), 2.5),
-            ("GK".to_string(), 27.5),
-            ("ST".to_string(), 35.0),
+            ("DC".to_string(), 17.5, -22.5),
+            ("DM".to_string(), 40.0, 0.0),
+            ("DL".to_string(), 42.5, 2.5),
+            ("GK".to_string(), 67.5, 27.5),
+            ("ST".to_string(), 75.0, 35.0),
         ]
     );
 }
@@ -177,6 +183,7 @@ fn empty_positions_are_omitted_from_position_differences() {
     let differences = position_differences(&[entry(1, "GK1", 100), entry(2, "GK2", 101)]);
     assert_eq!(differences.len(), 1);
     assert_eq!(differences[0].position, "GK");
+    assert_eq!(differences[0].average_pa_expected, 100.5);
     assert_eq!(differences[0].difference, 0.0);
 }
 
@@ -235,6 +242,7 @@ fn loaned_out_players_are_filtered_out_of_position_differences_and_sell_players(
     let differences = position_differences(&lineup);
     assert_eq!(differences.len(), 1);
     assert_eq!(differences[0].position, "ST");
+    assert_eq!(differences[0].average_pa_expected, 200.0);
     assert_eq!(differences[0].difference, 0.0);
     assert!(find_sell_players(&players, &lineup).is_empty());
 }

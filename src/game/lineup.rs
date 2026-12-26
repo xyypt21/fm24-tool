@@ -32,10 +32,11 @@ pub(crate) struct LineupPlayer {
     pub(crate) player: Player,
 }
 
-/// 一个位置的平均预期 PA 与阵容平均预期 PA 的差值。
+/// 一个位置的平均预期 PA 及其与阵容平均预期 PA 的差值。
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct PositionDifference {
     pub(crate) position: String,
+    pub(crate) average_pa_expected: f64,
     pub(crate) difference: f64,
 }
 
@@ -124,6 +125,7 @@ pub(crate) fn position_differences(lineup: &[LineupPlayer]) -> Vec<PositionDiffe
             let average = sum as f64 / values.len() as f64;
             Some(PositionDifference {
                 position: position.to_string(),
+                average_pa_expected: average,
                 difference: average - overall_average,
             })
         })
