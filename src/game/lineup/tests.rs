@@ -161,18 +161,22 @@ fn deficits_use_lower_twenty_percent_threshold_and_sum_by_position() {
             .collect::<Vec<_>>();
         (threshold, summary)
     };
-    assert_eq!(threshold, 15);
-    assert_eq!(summary, [("DC".to_string(), 15), ("DM".to_string(), 10)]);
+    assert_eq!(threshold, 16);
+    assert_eq!(summary, [("DC".to_string(), 18), ("DM".to_string(), 11)]);
 }
 
 #[test]
-fn zero_deficits_are_omitted() {
+fn threshold_increment_includes_players_equal_to_cutoff() {
     let (threshold, deficits) = lineup_deficits(&[]);
     assert_eq!(threshold, 0);
     assert!(deficits.is_empty());
     let (threshold, deficits) = lineup_deficits(&[entry(1, "GK1", 100), entry(2, "GK2", 100)]);
-    assert_eq!(threshold, 100);
-    assert!(deficits.is_empty());
+    assert_eq!(threshold, 101);
+    let summary: Vec<_> = deficits
+        .into_iter()
+        .map(|LineupDeficit { position, deficit }| (position, deficit))
+        .collect();
+    assert_eq!(summary, [("GK".to_string(), 2)]);
 }
 
 fn roster(addr: u64, name: &str, value: u16, age: f64) -> Player {
@@ -234,7 +238,11 @@ fn loaned_out_players_are_filtered_out_of_lineup_deficits_and_sell_players() {
         },
     ];
     let (threshold, deficits) = lineup_deficits(&lineup);
-    assert_eq!(threshold, 200);
-    assert!(deficits.is_empty());
+    assert_eq!(threshold, 201);
+    let summary: Vec<_> = deficits
+        .into_iter()
+        .map(|LineupDeficit { position, deficit }| (position, deficit))
+        .collect();
+    assert_eq!(summary, [("ST".to_string(), 1)]);
     assert!(find_sell_players(&players, &lineup, threshold).is_empty());
 }

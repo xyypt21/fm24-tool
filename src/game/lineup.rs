@@ -88,7 +88,7 @@ pub(crate) fn build_lineup(players: &[Player]) -> Vec<LineupPlayer> {
 }
 
 /// 统计阵容中各位置的预期 PA 缺口，返回阈值与差值列表：
-/// 先对未租借在外的阵容球员按地址去重，取预期 PA 升序后最低 20% 的最后一个值作为阈值；
+/// 先对未租借在外的阵容球员按地址去重，取预期 PA 升序后最低 20% 的最后一个值并加 1 作为阈值；
 /// 每个位置累加低于阈值的球员的 `阈值 - 预期 PA`，按合计降序返回，合计为 0 的位置省略。
 pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDeficit>) {
     let mut seen = HashSet::new();
@@ -101,7 +101,7 @@ pub(crate) fn lineup_deficits(lineup: &[LineupPlayer]) -> (u16, Vec<LineupDefici
         return (0, Vec::new());
     }
     expected.sort_unstable();
-    let threshold = expected[(expected.len() * 20 / 100).saturating_sub(1)];
+    let threshold = expected[(expected.len() * 20 / 100).saturating_sub(1)].saturating_add(1);
     let mut deficits: Vec<LineupDeficit> = LINEUP_POSITIONS
         .iter()
         .filter_map(|&(position, _)| {
