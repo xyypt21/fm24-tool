@@ -53,9 +53,9 @@ pub(crate) struct Player {
     pub(crate) ca: u16,
     /// 按年龄计算的 CA 上限。
     pub(crate) ca_limit: u16,
-    /// 按年龄和每月 CA +2 计算的预期 CA。
+    /// 按年龄和每月 CA +2 计算的预期 CA，成长值上限为 10。
     pub(crate) ca_expected: u16,
-    /// 按年龄和每月 CA +2 计算的预期 PA。
+    /// 按年龄和每月 CA +2 计算的预期 PA，成长值上限为 30。
     pub(crate) pa_expected: u16,
     pub(crate) pa: u16,
     /// 年龄（岁），保留一位小数。
@@ -85,9 +85,9 @@ impl Player {
         } else {
             ca
         };
-        let age_gap = (AGE_100 - age).max(0.0);
-        let ca_expected = ((age_gap.min(1.0) * 24.0 + f64::from(ca)) as u16).min(pa);
-        let pa_expected = ((age_gap.min(3.0) * 24.0 + f64::from(ca)) as u16).min(pa);
+        let age_gap = (AGE_100 - age).max(0.0) * 12.0 * f64::from(CA_MONTHLY_GROWTH);
+        let ca_expected = ((age_gap.min(10.0) + f64::from(ca)) as u16).min(pa);
+        let pa_expected = ((age_gap.min(30.0) + f64::from(ca)) as u16).min(pa);
         Self {
             addr,
             loaned_out: false,
