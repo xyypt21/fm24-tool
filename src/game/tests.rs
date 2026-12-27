@@ -64,18 +64,24 @@ fn players_sort_by_expected_ca_then_expected_pa() {
 #[test]
 fn can_grow_ca_respects_age_limit_and_squad_max() {
     assert!(player(67, 100, 17.9).can_grow_ca(200));
-    assert!(!player(68, 100, 17.9).can_grow_ca(200));
+    assert!(player(68, 100, 17.9).can_grow_ca(200));
+    assert!(!player(69, 100, 17.9).can_grow_ca(200));
     assert!(player(77, 100, 18.0).can_grow_ca(200));
-    assert!(!player(78, 100, 18.0).can_grow_ca(200));
+    assert!(player(78, 100, 18.0).can_grow_ca(200));
+    assert!(!player(79, 100, 18.0).can_grow_ca(200));
     assert!(player(87, 100, 20.9).can_grow_ca(200));
-    assert!(!player(88, 100, 20.9).can_grow_ca(200));
+    assert!(player(88, 100, 20.9).can_grow_ca(200));
+    assert!(!player(89, 100, 20.9).can_grow_ca(200));
     assert!(player(97, 100, 21.0).can_grow_ca(200));
-    assert!(!player(98, 100, 21.0).can_grow_ca(200));
+    assert!(player(98, 100, 21.0).can_grow_ca(200));
+    assert!(!player(99, 100, 21.0).can_grow_ca(200));
     assert!(player(97, 100, 22.9).can_grow_ca(200));
-    assert!(!player(98, 100, 22.9).can_grow_ca(200));
+    assert!(player(98, 100, 22.9).can_grow_ca(200));
+    assert!(!player(99, 100, 22.9).can_grow_ca(200));
     assert!(!player(100, 100, 23.0).can_grow_ca(200));
     assert!(!player(150, 100, 30.0).can_grow_ca(200));
-    assert!(!player(50, 100, 22.9).can_grow_ca(52));
+    assert!(player(50, 100, 22.9).can_grow_ca(52));
+    assert!(!player(50, 100, 22.9).can_grow_ca(51));
     assert!(player(50, 100, 22.9).can_grow_ca(53));
     assert!(!player(65535, 65535, 22.9).can_grow_ca(65535));
 }

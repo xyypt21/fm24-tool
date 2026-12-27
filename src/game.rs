@@ -102,11 +102,11 @@ impl Player {
         }
     }
 
-    /// 下个月 CA 是否会提升：加 2 后须同时低于年龄上限与全队最高 CA。
+    /// 下个月 CA 是否会提升：加 2 后须同时不超过年龄上限与全队最高 CA。
     pub(crate) fn can_grow_ca(&self, squad_max_ca: u16) -> bool {
         self.ca
             .checked_add(CA_MONTHLY_GROWTH)
-            .is_some_and(|ca| ca < self.ca_limit && ca < squad_max_ca)
+            .is_some_and(|ca| ca <= self.ca_limit && ca <= squad_max_ca)
     }
 }
 
