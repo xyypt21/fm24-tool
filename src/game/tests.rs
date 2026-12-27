@@ -10,42 +10,42 @@ fn player(ca: u16, pa: u16, age: f64) -> Player {
 fn ca_limit_depends_on_age() {
     assert_eq!(player(50, 100, 17.9).ca_limit, 70);
     assert_eq!(player(50, 100, 18.0).ca_limit, 80);
-    assert_eq!(player(50, 100, 19.9).ca_limit, 80);
-    assert_eq!(player(50, 100, 20.0).ca_limit, 90);
-    assert_eq!(player(50, 100, 21.9).ca_limit, 90);
-    assert_eq!(player(50, 100, 22.0).ca_limit, 100);
-    assert_eq!(player(50, 100, 23.9).ca_limit, 100);
-    assert_eq!(player(50, 100, 24.0).ca_limit, 50);
+    assert_eq!(player(50, 100, 18.9).ca_limit, 80);
+    assert_eq!(player(50, 100, 19.0).ca_limit, 90);
+    assert_eq!(player(50, 100, 20.9).ca_limit, 90);
+    assert_eq!(player(50, 100, 21.0).ca_limit, 100);
+    assert_eq!(player(50, 100, 22.9).ca_limit, 100);
+    assert_eq!(player(50, 100, 23.0).ca_limit, 50);
     assert_eq!(player(150, 100, 30.0).ca_limit, 150);
 }
 
 #[test]
 fn ca_limit_truncates_percentages() {
-    assert_eq!(player(100, 199, 20.0).ca_limit, 179);
-    assert_eq!(player(100, 198, 20.0).ca_limit, 178);
+    assert_eq!(player(100, 199, 20.9).ca_limit, 179);
+    assert_eq!(player(100, 198, 20.9).ca_limit, 178);
     assert_eq!(player(100, 199, 18.0).ca_limit, 159);
     assert_eq!(player(100, 199, 17.9).ca_limit, 139);
 }
 
 #[test]
 fn pa_expected_projects_monthly_growth_up_to_three_years() {
-    assert_eq!(player(100, 200, 24.0).pa_expected, 100);
+    assert_eq!(player(100, 200, 23.0).pa_expected, 100);
     assert_eq!(player(100, 200, 30.0).pa_expected, 100);
-    assert_eq!(player(100, 200, 23.9).pa_expected, 101);
+    assert_eq!(player(100, 200, 22.9).pa_expected, 102);
     assert_eq!(player(100, 200, 22.0).pa_expected, 124);
-    assert_eq!(player(100, 200, 20.0).pa_expected, 136);
-    assert_eq!(player(50, 200, 17.9).pa_expected, 86);
+    assert_eq!(player(100, 200, 20.0).pa_expected, 172);
+    assert_eq!(player(50, 200, 17.9).pa_expected, 122);
     assert_eq!(player(100, 100, 22.0).pa_expected, 100);
     assert_eq!(player(50, 60, 17.9).pa_expected, 60);
 }
 
 #[test]
 fn ca_expected_raises_ca_by_at_most_one_year() {
-    assert_eq!(player(100, 200, 24.0).ca_expected, 100);
+    assert_eq!(player(100, 200, 23.0).ca_expected, 100);
     assert_eq!(player(100, 200, 30.0).ca_expected, 100);
-    assert_eq!(player(100, 200, 23.9).ca_expected, 101);
-    assert_eq!(player(100, 200, 22.0).ca_expected, 112);
-    assert_eq!(player(50, 200, 17.9).ca_expected, 62);
+    assert_eq!(player(100, 200, 22.9).ca_expected, 102);
+    assert_eq!(player(100, 200, 22.0).ca_expected, 124);
+    assert_eq!(player(50, 200, 17.9).ca_expected, 74);
     assert_eq!(player(100, 100, 22.0).ca_expected, 100);
 }
 
@@ -62,13 +62,20 @@ fn players_sort_by_expected_ca_then_expected_pa() {
 }
 
 #[test]
-fn can_grow_ca_respects_age_limit() {
-    assert!(player(69, 100, 17.9).can_grow_ca());
-    assert!(!player(70, 100, 17.9).can_grow_ca());
-    assert!(player(79, 100, 18.0).can_grow_ca());
-    assert!(!player(80, 100, 18.0).can_grow_ca());
-    assert!(player(99, 100, 22.0).can_grow_ca());
-    assert!(!player(100, 100, 22.0).can_grow_ca());
-    assert!(!player(50, 100, 24.0).can_grow_ca());
-    assert!(!player(150, 100, 30.0).can_grow_ca());
+fn can_grow_ca_respects_age_limit_and_squad_max() {
+    assert!(player(67, 100, 17.9).can_grow_ca(200));
+    assert!(!player(68, 100, 17.9).can_grow_ca(200));
+    assert!(player(77, 100, 18.0).can_grow_ca(200));
+    assert!(!player(78, 100, 18.0).can_grow_ca(200));
+    assert!(player(87, 100, 20.9).can_grow_ca(200));
+    assert!(!player(88, 100, 20.9).can_grow_ca(200));
+    assert!(player(97, 100, 21.0).can_grow_ca(200));
+    assert!(!player(98, 100, 21.0).can_grow_ca(200));
+    assert!(player(97, 100, 22.9).can_grow_ca(200));
+    assert!(!player(98, 100, 22.9).can_grow_ca(200));
+    assert!(!player(100, 100, 23.0).can_grow_ca(200));
+    assert!(!player(150, 100, 30.0).can_grow_ca(200));
+    assert!(!player(50, 100, 22.9).can_grow_ca(52));
+    assert!(player(50, 100, 22.9).can_grow_ca(53));
+    assert!(!player(65535, 65535, 22.9).can_grow_ca(65535));
 }

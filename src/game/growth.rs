@@ -3,9 +3,9 @@
 use anyhow::{Result, anyhow, bail};
 use time::Date;
 
-use super::Player;
 use super::memory::{read_u16, read_u64, write_bytes};
 use super::offsets;
+use super::{CA_MONTHLY_GROWTH, Player};
 use crate::process::FmProcess;
 
 /// 读档次数与游戏月份相对上次记录的变化。
@@ -55,11 +55,11 @@ pub(crate) fn read_save_mark(fm: &FmProcess) -> Result<u64> {
     Ok(loads)
 }
 
-/// 将指定球员的 CA 提升 1，写回游戏内存并回读校验，返回提升人数。
+/// 将指定球员的 CA 提升 2，写回游戏内存并回读校验，返回提升人数。
 pub(crate) fn raise_players_ca(fm: &FmProcess, growable: &mut [Player]) -> Result<usize> {
     let mut raised = 0;
     for player in growable {
-        let ca = player.ca + 1;
+        let ca = player.ca + CA_MONTHLY_GROWTH;
         let addr = player.addr + offsets::CA_OFFSET;
         write_bytes(fm, addr, &ca.to_le_bytes())
             .map_err(|error| anyhow!("球员 {} CA 写入失败：{error}", player.name))?;

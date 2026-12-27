@@ -67,10 +67,10 @@ fn lineup_has_expected_positions_and_slot_counts() {
 fn lineup_picks_expected_ca_then_expected_pa() {
     let mut players = Vec::new();
     for (name, ca) in [("A", 90), ("B", 89), ("C", 88), ("D", 87), ("E", 86)] {
-        players.push(player(name, ca, 200, 23.5, &["DC"]));
+        players.push(player(name, ca, 200, 22.5, &["DC"]));
     }
     players.push(player("F", 70, 200, 17.0, &["DC"]));
-    players.push(player("G", 80, 200, 23.5, &["DC"]));
+    players.push(player("G", 80, 200, 22.5, &["DC"]));
     let dc: Vec<_> = slots(&players)
         .into_iter()
         .filter(|(position, _)| position.starts_with("DC"))
@@ -198,8 +198,8 @@ fn sell_players_require_age_and_expected_pa_below_lineup_minimum() {
     let players = vec![
         roster(1, "等于阵容最低预期PA", 50, 24.0),
         roster(2, "低于阵容最低预期PA", 49, 23.0),
-        roster(3, "临界年龄低于最低预期PA", 49, 22.0),
-        roster(4, "年轻低于最低预期PA", 10, 21.9),
+        roster(3, "临界年龄低于最低预期PA", 49, 21.0),
+        roster(4, "年轻低于最低预期PA", 10, 20.9),
         roster(5, "入阵球员", 100, 24.0),
         loaned,
     ];

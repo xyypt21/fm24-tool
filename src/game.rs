@@ -5,14 +5,17 @@
 
 use serde::Serialize;
 
+/// 每月 CA 增长量。
+pub(crate) const CA_MONTHLY_GROWTH: u16 = 2;
+
 /// 低于 18 岁时 CA 上限为 PA 的 70%。
 const AGE_70: f64 = 18.0;
-/// 低于 20 岁时 CA 上限为 PA 的 80%。
-const AGE_80: f64 = 20.0;
-/// 低于 22 岁时 CA 上限为 PA 的 90%。
-const AGE_90: f64 = 22.0;
-/// 22-24 岁时 CA 上限为 PA；达到 24 岁后 CA 不再增长。
-const AGE_100: f64 = 24.0;
+/// 低于 19 岁时 CA 上限为 PA 的 80%。
+const AGE_80: f64 = 19.0;
+/// 低于 21 岁时 CA 上限为 PA 的 90%。
+const AGE_90: f64 = 21.0;
+/// 21-23 岁时 CA 上限为 PA；达到 23 岁后 CA 不再增长。
+const AGE_100: f64 = 23.0;
 
 pub(crate) use lineup::{LineupPlayer, PositionDifference};
 pub(crate) use session::Session;
@@ -50,9 +53,9 @@ pub(crate) struct Player {
     pub(crate) ca: u16,
     /// 按年龄计算的 CA 上限。
     pub(crate) ca_limit: u16,
-    /// 按年龄和每月 CA +1 计算的预期 CA。
+    /// 按年龄和每月 CA +2 计算的预期 CA。
     pub(crate) ca_expected: u16,
-    /// 按年龄和每月 CA +1 计算的预期 PA。
+    /// 按年龄和每月 CA +2 计算的预期 PA。
     pub(crate) pa_expected: u16,
     pub(crate) pa: u16,
     /// 年龄（岁），保留一位小数。
@@ -61,8 +64,8 @@ pub(crate) struct Player {
 
 impl Player {
     /// 构造球员，并按年龄计算 CA 上限：低于 18 岁为 PA 的 70%，
-    /// 18-20 岁为 80%，20-22 岁为 90%，22-24 岁为 PA，
-    /// 24 岁及以上为当前 CA（不再增长）；百分比向下截断。
+    /// 18-19 岁为 80%，19-21 岁为 90%，21-23 岁为 PA，
+    /// 23 岁及以上为当前 CA（不再增长）；百分比向下截断。
     pub(crate) fn new(
         addr: u64,
         name: String,
@@ -83,8 +86,8 @@ impl Player {
             ca
         };
         let age_gap = (AGE_100 - age).max(0.0);
-        let ca_expected = ((age_gap.min(1.0) * 12.0 + f64::from(ca)) as u16).min(pa);
-        let pa_expected = ((age_gap.min(3.0) * 12.0 + f64::from(ca)) as u16).min(pa);
+        let ca_expected = ((age_gap.min(1.0) * 24.0 + f64::from(ca)) as u16).min(pa);
+        let pa_expected = ((age_gap.min(3.0) * 24.0 + f64::from(ca)) as u16).min(pa);
         Self {
             addr,
             loaned_out: false,
@@ -99,9 +102,11 @@ impl Player {
         }
     }
 
-    /// 下个月 CA 是否会按年龄上限提升。
-    pub(crate) fn can_grow_ca(&self) -> bool {
-        self.ca.checked_add(1).is_some_and(|ca| ca <= self.ca_limit)
+    /// 下个月 CA 是否会提升：加 2 后须同时低于年龄上限与全队最高 CA。
+    pub(crate) fn can_grow_ca(&self, squad_max_ca: u16) -> bool {
+        self.ca
+            .checked_add(CA_MONTHLY_GROWTH)
+            .is_some_and(|ca| ca < self.ca_limit && ca < squad_max_ca)
     }
 }
 
